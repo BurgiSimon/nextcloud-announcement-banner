@@ -7,7 +7,9 @@
 	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>announcement_banner</id>
 	<name>Announcement Banner</name>
+	<name lang="de">Ankündigungsbanner</name>
 	<summary>Show admin announcements as a banner on the Dashboard</summary>
+	<summary lang="de">Ankündigungen der Administration als Banner im Dashboard anzeigen</summary>
 	<description><![CDATA[Tell your users about updates, maintenance windows and other news where they
 will see it: as a banner at the top of the Dashboard, Nextcloud's home page.
 
@@ -19,6 +21,19 @@ will see it: as a banner at the top of the Dashboard, Nextcloud's home page.
   visible (an upcoming maintenance window, for example) can be made non-dismissible.
 - Hand the management page to a group of non-admins under **Administration privileges**.
 - Automate it from update scripts with `occ announcement_banner:create`.]]></description>
+	<description lang="de"><![CDATA[Über Updates, Wartungsfenster und andere Neuigkeiten dort informieren, wo alle sie sehen:
+als Banner oben im Dashboard, der Startseite von Nextcloud.
+
+- Die Administration verfasst Ankündigungen unter **Administrationseinstellungen > Ankündigungsbanner**:
+  einen Titel, eine optionale Nachricht, einen Typ (Information, Erfolg, Warnung, Fehler) und einen
+  optionalen „Mehr erfahren“-Link.
+- Zeitlich planen: Ein Banner kann ab einem Startdatum erscheinen und nach einem Enddatum verschwinden.
+- Ein einmal geschlossenes Banner bleibt für die jeweilige Person geschlossen; Ankündigungen, die
+  sichtbar bleiben müssen (zum Beispiel ein bevorstehendes Wartungsfenster), lassen sich so einstellen,
+  dass sie nicht geschlossen werden können.
+- Unter **Administrationsrechte** einer Gruppe, die nicht zur Administration gehört, Zugriff auf die
+  Verwaltungsseite geben.
+- Per `occ announcement_banner:create` aus Update-Skripten heraus automatisieren.]]></description>
 	<version>1.0.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://github.com/BurgiSimon">BurgiSimon</author>

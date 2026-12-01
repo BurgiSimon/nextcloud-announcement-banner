@@ -15,7 +15,11 @@
 import { type Browser, type Page, expect, test as base } from '@playwright/test'
 
 // OC is a global Nextcloud injects into every page; it has no TypeScript declaration.
-declare const OC: { generateUrl: (path: string) => string, requestToken: string }
+declare const OC: {
+	generateUrl: (path: string) => string
+	linkToOCS: (service: string, version: number) => string
+	requestToken: string
+}
 
 const ADMIN = process.env.NEXTCLOUD_ADMIN ?? 'admin'
 const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
@@ -66,6 +70,22 @@ async function call(page: Page, method: string, path: string, body?: unknown): P
 		})
 		return { status: response.status, body: await response.json() }
 	}, { method, path, body })
+}
+
+/**
+ * Set an account's language through Nextcloud's own user API (an account may change its
+ * own language). "de" is Deutsch (Persönlich), informal; "de_DE" Deutsch (Förmlich), formal.
+ */
+async function setLanguage(page: Page, user: string, language: string): Promise<void> {
+	const status = await page.evaluate(async ({ user, language }) => {
+		const response = await fetch(`${OC.linkToOCS('cloud/users', 2)}${encodeURIComponent(user)}?format=json`, {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json', 'OCS-APIRequest': 'true', requesttoken: OC.requestToken },
+			body: JSON.stringify({ key: 'language', value: language }),
+		})
+		return response.status
+	}, { user, language })
+	expect(status, `setting ${user}'s language to ${language}`).toBe(200)
 }
 
 const unique = (what: string) => `${PREFIX}${what} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`
@@ -291,4 +311,34 @@ test('the app produces no errors of its own', async ({ publish, adminPage, userP
 	await expect(adminPage.getByRole('form', { name: 'New announcement' })).toBeVisible()
 
 	expect(errors).toEqual([])
+})
+
+test('the app speaks German: informal for users (de), formal for admins (de_DE)', async ({ publish, adminPage, userPage }) => {
+	const { title } = await publish({ title: unique('Deutsch'), linkUrl: 'https://nextcloud.com/' })
+	try {
+		// The banner: strings from l10n/de.js, loaded with the banner script.
+		await setLanguage(userPage, USER, 'de')
+		await userPage.goto('apps/dashboard/')
+		const region = userPage.getByRole('region', { name: 'Ankündigungen' })
+		await expect(region.getByRole('heading', { name: title })).toBeVisible()
+		await expect(region.getByRole('link', { name: 'Mehr erfahren' })).toBeVisible()
+		await expect(region.getByRole('button', { name: `Ankündigung „${title}“ schließen` })).toBeVisible()
+
+		// The admin page in the formal variant.
+		await setLanguage(adminPage, ADMIN, 'de_DE')
+		await adminPage.goto('settings/admin/announcement_banner')
+		// Rendered by PHP (IL10N + l10n/de_DE.json): the section in the settings navigation.
+		await expect(adminPage.locator('a[href*="settings/admin/announcement_banner"]').first()).toContainText('Ankündigungsbanner')
+		// Rendered by Vue (l10n/de_DE.js), addressing the admin with "Sie".
+		await expect(adminPage.getByText('es sei denn, Sie legen fest')).toBeVisible()
+		const form = adminPage.getByRole('form', { name: 'Neue Ankündigung' })
+		// A validation error from the server comes back in the admin's language.
+		await form.getByLabel('Titel', { exact: true }).fill(unique('Link'))
+		await form.getByLabel('Link (optional)').fill('javascript:alert(1)')
+		await form.getByRole('button', { name: 'Ankündigung veröffentlichen' }).click()
+		await expect(form).toContainText('Der Link muss eine Adresse mit http:// oder https:// sein')
+	} finally {
+		await setLanguage(userPage, USER, 'en')
+		await setLanguage(adminPage, ADMIN, 'en')
+	}
 })

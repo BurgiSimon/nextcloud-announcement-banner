@@ -10,7 +10,9 @@
         "watch": "vite --mode development build --watch",
         "playwright": "playwright test",
         "playwright:ui": "playwright test --ui",
-        "playwright:install": "playwright install chromium"
+        "playwright:install": "playwright install chromium",
+        "l10n:build": "node tools/l10n.mjs build",
+        "l10n:check": "node tools/l10n.mjs check"
     },
     "devDependencies": {
         "@nextcloud/browserslist-config": "^3.1.2",
