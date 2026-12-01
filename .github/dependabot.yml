@@ -46,3 +46,14 @@ updates:
       - dependency-name: phpunit/phpunit
         update-types:
           - version-update:semver-major
+
+  # The actions used by .github/workflows/, pinned to commit SHAs.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns:
+          - "*"
