@@ -34,7 +34,7 @@ als Banner oben im Dashboard, der Startseite von Nextcloud.
 - Unter **Administrationsrechte** einer Gruppe, die nicht zur Administration gehört, Zugriff auf die
   Verwaltungsseite geben.
 - Per `occ announcement_banner:create` aus Update-Skripten heraus automatisieren.]]></description>
-	<version>1.0.0</version>
+	<version>1.1.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://github.com/BurgiSimon">BurgiSimon</author>
 	<namespace>AnnouncementBanner</namespace>
