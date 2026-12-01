@@ -5,6 +5,8 @@
 
 # Announcement Banner
 
+[![CI](https://github.com/BurgiSimon/nextcloud-announcement-banner/actions/workflows/ci.yml/badge.svg)](https://github.com/BurgiSimon/nextcloud-announcement-banner/actions/workflows/ci.yml)
+
 A Nextcloud app (Nextcloud **34 and 35**) that shows admin announcements as a banner on
 the Dashboard, Nextcloud's home page: tell users about updates, maintenance windows and
 other news where they will actually see it.
@@ -20,6 +22,8 @@ other news where they will actually see it.
 - **Delegate it**: give a group (a communications team, say) the management page under
   *Administration settings > Administration privileges* without making them admins.
 - **Automate it** from update scripts with `occ announcement_banner:create`.
+- **In English and German**, informal (*Deutsch (Persönlich)*) and formal
+  (*Deutsch (Förmlich)*), following each account's language setting.
 
 ![The admin settings](screenshots/admin.png)
 
@@ -95,6 +99,31 @@ NEXTCLOUD_ADMIN=admin NEXTCLOUD_ADMIN_PASSWORD=... NEXTCLOUD_USER=alice NEXTCLOU
 
 `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_PATH` to a Chromium
 you already have.
+
+## Translations
+
+`l10n/<lang>.json` holds the translations (`de` informal "du", `de_DE` formal "Sie");
+`l10n/<lang>.js` is generated from it for the browser. After changing or adding a
+translatable string in `src/` or `lib/`:
+
+```bash
+npm run l10n:check        # lists missing, unused or broken translations
+# edit l10n/de.json and l10n/de_DE.json
+npm run l10n:build        # regenerates l10n/*.js
+```
+
+`node tools/l10n.mjs extract` prints every source string. A new language is a new
+`l10n/<lang>.json` with the same shape, followed by `npm run l10n:build`. CI fails while
+any language misses a string.
+
+## Continuous integration
+
+Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+the frontend build, the translation check, the `info.xml` schema check, PHP unit tests,
+Psalm and code style, and then, against real Nextcloud 34 (PHP 8.2) and 35 (PHP 8.4)
+installations, the database tests and the Playwright browser suite. Dependabot
+([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly update pull requests for
+npm, Composer and the GitHub Actions used, which go through the same checks.
 
 ## Release
 

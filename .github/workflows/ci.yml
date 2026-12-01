@@ -1,0 +1,190 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Every pull request (Dependabot's included) and every push to main:
+# - frontend:  npm ci, production build, translations complete, info.xml valid
+# - php:       unit tests without a server, Psalm, code style
+# - nextcloud: the app installed into real Nextcloud 34 (PHP 8.2) and 35 (PHP 8.4)
+#              releases on SQLite: PHPUnit including the database tests, then the
+#              Playwright browser suite against the running instance
+#
+# Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend build, translations, manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Translations are complete and l10n/*.js are up to date
+        run: node tools/l10n.mjs check
+
+      - name: appinfo/info.xml matches the app store schema
+        run: |
+          command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+          make check-manifest
+
+  php:
+    name: PHP unit tests, Psalm, code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Psalm needs PHP >= 8.3.16; psalm.xml still analyses for the lowest supported 8.2.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Unit tests (no server)
+        run: composer test:unit
+
+      - name: Psalm
+        run: composer psalm -- --output-format=github
+
+      - name: Code style
+        run: composer cs:check
+
+  nextcloud:
+    name: Nextcloud ${{ matrix.nextcloud }} (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nextcloud: 34
+            php: '8.2'
+          - nextcloud: 35
+            php: '8.4'
+    env:
+      NEXTCLOUD_URL: http://127.0.0.1:8080
+      NEXTCLOUD_ADMIN: admin
+      NEXTCLOUD_ADMIN_PASSWORD: admin
+      NEXTCLOUD_USER: alice
+      NEXTCLOUD_PASSWORD: Banner-Test-User-2026!
+    steps:
+      # The server lives outside the checkout; upload-artifact needs absolute paths for it.
+      - name: Server paths
+        run: |
+          echo "SERVER=$RUNNER_TEMP/server/nextcloud" >> "$GITHUB_ENV"
+          echo "DATA=$RUNNER_TEMP/server/data" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+          extensions: bz2, curl, gd, intl, mbstring, pdo_sqlite, sqlite3, xml, zip
+          ini-values: memory_limit=512M
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the frontend
+        run: npm ci && npm run build
+
+      - name: Install PHP dev dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Install Nextcloud ${{ matrix.nextcloud }} with the app
+        run: |
+          mkdir -p "$(dirname "$SERVER")" "$DATA"
+          curl -sSfL "https://download.nextcloud.com/server/releases/latest-${{ matrix.nextcloud }}.tar.bz2" \
+            | tar -xj -C "$(dirname "$SERVER")"
+          cd "$SERVER"
+          php occ maintenance:install --database sqlite --admin-user "$NEXTCLOUD_ADMIN" \
+            --admin-pass "$NEXTCLOUD_ADMIN_PASSWORD" --data-dir "$DATA"
+          # A second app directory holding this checkout, like custom_apps/ on a real server.
+          mkdir -p custom_apps
+          ln -s "$GITHUB_WORKSPACE" custom_apps/announcement_banner
+          php -r '
+            $f = "config/config.php"; include $f;
+            $CONFIG["apps_paths"] = [
+              ["path" => getcwd() . "/apps", "url" => "/apps", "writable" => false],
+              ["path" => getcwd() . "/custom_apps", "url" => "/custom_apps", "writable" => true],
+            ];
+            $CONFIG["trusted_domains"] = ["localhost", "127.0.0.1", "127.0.0.1:8080", "localhost:8080"];
+            $CONFIG["overwrite.cli.url"] = getenv("NEXTCLOUD_URL");
+            file_put_contents($f, "<?php\n\$CONFIG = " . var_export($CONFIG, true) . ";\n");
+          '
+          php occ app:enable announcement_banner
+          OC_PASS="$NEXTCLOUD_PASSWORD" php occ user:add --password-from-env --display-name="Alice Example" "$NEXTCLOUD_USER"
+          php occ status
+
+      - name: PHPUnit (unit and database integration tests)
+        run: NEXTCLOUD_ROOT="$SERVER" vendor/bin/phpunit -c tests/phpunit.xml
+
+      - name: Start Nextcloud
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php -d memory_limit=512M -S 127.0.0.1:8080 -t "$SERVER" \
+            > "${{ runner.temp }}/php-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf "$NEXTCLOUD_URL/status.php" && exit 0
+            sleep 1
+          done
+          echo "Nextcloud did not start" >&2
+          exit 1
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright browser tests
+        run: npx playwright test
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ env.NEXTCLOUD_URL }}
+
+      - name: Keep logs and Playwright traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nextcloud-${{ matrix.nextcloud }}-logs
+          path: |
+            playwright-report/
+            test-results/
+            ${{ runner.temp }}/php-server.log
+            ${{ runner.temp }}/server/data/nextcloud.log
+          if-no-files-found: ignore
+          retention-days: 7
