@@ -5,7 +5,7 @@
 
 import { t } from '@nextcloud/l10n'
 
-const APP_ID = 'announcement_banner'
+const APP_ID = 'dashboard_announcements'
 
 /**
  * Display names of the four types, in the order the admin form offers them. The keys

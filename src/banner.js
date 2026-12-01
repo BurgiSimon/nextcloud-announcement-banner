@@ -19,7 +19,7 @@ import { levelLabels } from './levels.js'
 import { renderBanner } from './bannerDom.js'
 import './banner.css'
 
-const APP_ID = 'announcement_banner'
+const APP_ID = 'dashboard_announcements'
 const WAIT_FOR_DASHBOARD_MS = 15000
 
 /**
@@ -80,7 +80,7 @@ async function dismiss(id) {
 		if (error?.response?.status === 404) {
 			return true
 		}
-		console.error('[announcement_banner] could not dismiss announcement', id, error)
+		console.error('[dashboard_announcements] could not dismiss announcement', id, error)
 		return false
 	}
 }

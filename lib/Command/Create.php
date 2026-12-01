@@ -7,10 +7,10 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Command;
+namespace OCA\DashboardAnnouncements\Command;
 
-use OCA\AnnouncementBanner\Exception\ValidationException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Exception\ValidationException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,10 +18,10 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * occ announcement_banner:create, so an update or maintenance script can announce
+ * occ dashboard_announcements:create, so an update or maintenance script can announce
  * itself, e.g.:
  *
- *   occ announcement_banner:create "Nextcloud was updated" --level=success --ends="+7 days"
+ *   occ dashboard_announcements:create "Nextcloud was updated" --level=success --ends="+7 days"
  *
  * Written against the Symfony Console API that both Nextcloud 34 (6.4) and 35 (7.4) ship.
  */
@@ -33,7 +33,7 @@ class Create extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('announcement_banner:create')
+		$this->setName('dashboard_announcements:create')
 			->setDescription('Publish an announcement as a banner on every user\'s Dashboard')
 			->addArgument('title', InputArgument::REQUIRED, 'Headline of the banner')
 			->addOption('message', 'm', InputOption::VALUE_REQUIRED, 'Text below the headline', '')

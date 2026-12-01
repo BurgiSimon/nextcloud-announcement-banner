@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Browser tests for Announcement Banner, against a real Nextcloud 34 or 35 with the
+ * Browser tests for Dashboard Announcements, against a real Nextcloud 34 or 35 with the
  * app enabled. They need an admin and a regular (non-admin) account:
  *
  *   NEXTCLOUD_ADMIN / NEXTCLOUD_ADMIN_PASSWORD   default admin / admin
@@ -26,7 +26,7 @@ const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
 const USER = process.env.NEXTCLOUD_USER ?? 'alice'
 const USER_PASSWORD = process.env.NEXTCLOUD_PASSWORD ?? 'Banner-Test-User-2026!'
 
-const API = '/apps/announcement_banner/api/announcements'
+const API = '/apps/dashboard_announcements/api/announcements'
 const PREFIX = 'PW '
 
 type Announcement = {
@@ -123,10 +123,10 @@ const test = base.extend<{
 })
 
 test('the admin settings section renders its form', async ({ adminPage: page }) => {
-	await page.goto('settings/admin/announcement_banner')
+	await page.goto('settings/admin/dashboard_announcements')
 
 	// level 2: the server also renders a visually hidden h1 with the same page name.
-	await expect(page.getByRole('heading', { level: 2, name: 'Announcement Banner' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 2, name: 'Dashboard Announcements' })).toBeVisible()
 	const form = page.getByRole('form', { name: 'New announcement' })
 	await expect(form.getByLabel('Title', { exact: true })).toBeVisible()
 	await expect(form.getByLabel('Message (optional)')).toBeVisible()
@@ -136,7 +136,7 @@ test('the admin settings section renders its form', async ({ adminPage: page }) 
 
 test('an admin publishes an announcement through the form', async ({ adminPage: page }) => {
 	const title = unique('Updated to the latest version')
-	await page.goto('settings/admin/announcement_banner')
+	await page.goto('settings/admin/dashboard_announcements')
 	const form = page.getByRole('form', { name: 'New announcement' })
 
 	await form.getByLabel('Title', { exact: true }).fill(title)
@@ -148,9 +148,9 @@ test('an admin publishes an announcement through the form', async ({ adminPage: 
 	// The live preview is the same markup the Dashboard gets.
 	const preview = form.getByRole('region', { name: 'Preview' })
 	await expect(preview.getByRole('heading', { name: title })).toBeVisible()
-	await expect(preview.locator('.announcement-banner__item--warning')).toBeVisible()
+	await expect(preview.locator('.dashboard-announcements__item--warning')).toBeVisible()
 	// Styled, not just present: without banner.css the icon grows to the full width.
-	const icon = await preview.locator('.announcement-banner__icon').boundingBox()
+	const icon = await preview.locator('.dashboard-announcements__icon').boundingBox()
 	expect(icon?.width).toBeLessThanOrEqual(32)
 
 	await form.getByRole('button', { name: 'Publish announcement' }).click()
@@ -178,14 +178,14 @@ test('a regular user sees the banner between the Dashboard greeting and the widg
 	await expect(region.getByRole('heading', { name: title })).toBeVisible()
 	await expect(region).toContainText('New features are live.')
 	// Util::addStyle() worked: an unstyled icon would span the whole banner.
-	const icon = await region.locator('.announcement-banner__icon').first().boundingBox()
+	const icon = await region.locator('.dashboard-announcements__icon').first().boundingBox()
 	expect(icon?.width).toBeLessThanOrEqual(32)
 	await expect(region.getByRole('link', { name: 'Learn more' }).first())
 		.toHaveAttribute('href', 'https://nextcloud.com/changelog/')
 
 	// Placement: right after the greeting, right before the panels, on 34 and 35 alike.
 	const placement = await page.evaluate(() => {
-		const banner = document.querySelector('.announcement-banner')
+		const banner = document.querySelector('.dashboard-announcements')
 		return {
 			parent: banner?.parentElement?.id,
 			before: banner?.previousElementSibling?.tagName,
@@ -213,7 +213,7 @@ test('a dismissed banner stays closed for that user only', async ({ publish, adm
 	// The admin has not dismissed it, and the admin list counts the user.
 	await adminPage.goto('apps/dashboard/')
 	await expect(adminPage.getByRole('region', { name: 'Announcements' }).getByRole('heading', { name: title })).toBeVisible()
-	await adminPage.goto('settings/admin/announcement_banner')
+	await adminPage.goto('settings/admin/dashboard_announcements')
 	await expect(adminPage.getByRole('listitem').filter({ hasText: title })).toContainText('Dismissed by 1 user')
 })
 
@@ -224,7 +224,7 @@ test('a non-dismissible banner has no close button and refuses dismissal', async
 	await expect(page.getByRole('region', { name: 'Announcements' }).getByRole('heading', { name: title })).toBeVisible()
 	await expect(page.getByRole('button', { name: `Dismiss announcement "${title}"` })).toHaveCount(0)
 
-	const attempt = await call(page, 'POST', `/apps/announcement_banner/api/banner/${id}/dismiss`)
+	const attempt = await call(page, 'POST', `/apps/dashboard_announcements/api/banner/${id}/dismiss`)
 	expect(attempt.status).toBe(400)
 })
 
@@ -238,7 +238,7 @@ test('scheduled and expired announcements stay off the Dashboard', async ({ publ
 	await expect(page.getByRole('heading', { name: future.title })).toHaveCount(0)
 	await expect(page.getByRole('heading', { name: past.title })).toHaveCount(0)
 
-	await adminPage.goto('settings/admin/announcement_banner')
+	await adminPage.goto('settings/admin/dashboard_announcements')
 	await expect(adminPage.getByRole('listitem').filter({ hasText: future.title })).toContainText('Scheduled')
 	await expect(adminPage.getByRole('listitem').filter({ hasText: past.title })).toContainText('Expired')
 })
@@ -247,7 +247,7 @@ test('an admin edits and deletes an announcement from the list', async ({ publis
 	const { title } = await publish({ title: unique('Typo in titel') })
 	const fixed = title.replace('titel', 'title')
 
-	await page.goto('settings/admin/announcement_banner')
+	await page.goto('settings/admin/dashboard_announcements')
 	await page.getByRole('button', { name: `Edit “${title}”` }).click()
 	const form = page.getByRole('form', { name: 'Edit announcement' })
 	await expect(form.getByLabel('Title', { exact: true })).toHaveValue(title)
@@ -264,7 +264,7 @@ test('an admin edits and deletes an announcement from the list', async ({ publis
 })
 
 test('the form shows the server\'s validation error for an unsafe link', async ({ adminPage: page }) => {
-	await page.goto('settings/admin/announcement_banner')
+	await page.goto('settings/admin/dashboard_announcements')
 	const form = page.getByRole('form', { name: 'New announcement' })
 	await form.getByLabel('Title', { exact: true }).fill(unique('Bad link'))
 	await form.getByLabel('Link (optional)').fill('javascript:alert(1)')
@@ -299,7 +299,7 @@ test('the app produces no errors of its own', async ({ publish, adminPage, userP
 		page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`))
 		// Only this app's requests: a shared instance may have other apps failing.
 		page.on('response', (response) => {
-			if (response.status() >= 400 && response.url().includes('announcement_banner')) {
+			if (response.status() >= 400 && response.url().includes('dashboard_announcements')) {
 				errors.push(`${response.status()} ${response.url()}`)
 			}
 		})
@@ -307,7 +307,7 @@ test('the app produces no errors of its own', async ({ publish, adminPage, userP
 
 	await userPage.goto('apps/dashboard/')
 	await expect(userPage.getByRole('region', { name: 'Announcements' })).toBeVisible()
-	await adminPage.goto('settings/admin/announcement_banner')
+	await adminPage.goto('settings/admin/dashboard_announcements')
 	await expect(adminPage.getByRole('form', { name: 'New announcement' })).toBeVisible()
 
 	expect(errors).toEqual([])
@@ -326,9 +326,9 @@ test('the app speaks German: informal for users (de), formal for admins (de_DE)'
 
 		// The admin page in the formal variant.
 		await setLanguage(adminPage, ADMIN, 'de_DE')
-		await adminPage.goto('settings/admin/announcement_banner')
+		await adminPage.goto('settings/admin/dashboard_announcements')
 		// Rendered by PHP (IL10N + l10n/de_DE.json): the section in the settings navigation.
-		await expect(adminPage.locator('a[href*="settings/admin/announcement_banner"]').first()).toContainText('Ankündigungsbanner')
+		await expect(adminPage.locator('a[href*="settings/admin/dashboard_announcements"]').first()).toContainText('Dashboard-Ankündigungen')
 		// Rendered by Vue (l10n/de_DE.js), addressing the admin with "Sie".
 		await expect(adminPage.getByText('es sei denn, Sie legen fest')).toBeVisible()
 		const form = adminPage.getByRole('form', { name: 'Neue Ankündigung' })

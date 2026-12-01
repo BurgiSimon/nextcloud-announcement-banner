@@ -7,17 +7,17 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Settings;
+namespace OCA\DashboardAnnouncements\Settings;
 
-use OCA\AnnouncementBanner\AppInfo\Application;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\AppInfo\Application;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Settings\IDelegatedSettings;
 use OCP\Util;
 
 /**
- * The management form under Administration settings > Announcement Banner.
+ * The management form under Administration settings > Dashboard Announcements.
  *
  * Implementing IDelegatedSettings (rather than plain ISettings) lets an admin hand this
  * page to a group under Administration privileges, e.g. a communications team, without

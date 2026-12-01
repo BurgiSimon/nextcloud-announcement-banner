@@ -7,17 +7,17 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Command;
+namespace OCA\DashboardAnnouncements\Command;
 
-use OCA\AnnouncementBanner\Exception\NotFoundException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Exception\NotFoundException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * occ announcement_banner:delete <id>
+ * occ dashboard_announcements:delete <id>
  */
 class Delete extends Command {
 	public function __construct(
@@ -27,9 +27,9 @@ class Delete extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('announcement_banner:delete')
+		$this->setName('dashboard_announcements:delete')
 			->setDescription('Delete an announcement; its banner disappears for everyone')
-			->addArgument('id', InputArgument::REQUIRED, 'ID from announcement_banner:list');
+			->addArgument('id', InputArgument::REQUIRED, 'ID from dashboard_announcements:list');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {

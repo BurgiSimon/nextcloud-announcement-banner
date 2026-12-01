@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Migration;
+namespace OCA\DashboardAnnouncements\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
@@ -18,9 +18,9 @@ use OCP\Migration\SimpleMigrationStep;
 /**
  * Creates the two tables of the app:
  *
- * - announcement_banner_ann: what admins publish (title, message, level, optional link,
+ * - dashboard_announcements_ann: what admins publish (title, message, level, optional link,
  *   optional schedule, whether users may dismiss it).
- * - announcement_banner_dis: which user dismissed which announcement, so a dismissed
+ * - dashboard_announcements_dis: which user dismissed which announcement, so a dismissed
  *   banner stays hidden for that user only.
  *
  * Every step is guarded with hasTable(), so running it again is harmless.
@@ -32,8 +32,8 @@ class Version1000Date20261127135317 extends SimpleMigrationStep {
 		$schema = $schemaClosure();
 		$changed = false;
 
-		if (!$schema->hasTable('announcement_banner_ann')) {
-			$table = $schema->createTable('announcement_banner_ann');
+		if (!$schema->hasTable('dashboard_announcements_ann')) {
+			$table = $schema->createTable('dashboard_announcements_ann');
 			$table->addColumn('id', Types::BIGINT, [
 				'autoincrement' => true,
 				'notnull' => true,
@@ -81,12 +81,12 @@ class Version1000Date20261127135317 extends SimpleMigrationStep {
 			]);
 			$table->setPrimaryKey(['id']);
 			// The banner query filters on the schedule.
-			$table->addIndex(['starts_at', 'ends_at'], 'announcement_banner_ann_sched');
+			$table->addIndex(['starts_at', 'ends_at'], 'dashboard_announcements_ann_sched');
 			$changed = true;
 		}
 
-		if (!$schema->hasTable('announcement_banner_dis')) {
-			$table = $schema->createTable('announcement_banner_dis');
+		if (!$schema->hasTable('dashboard_announcements_dis')) {
+			$table = $schema->createTable('dashboard_announcements_dis');
 			$table->addColumn('id', Types::BIGINT, [
 				'autoincrement' => true,
 				'notnull' => true,
@@ -105,8 +105,8 @@ class Version1000Date20261127135317 extends SimpleMigrationStep {
 			$table->setPrimaryKey(['id']);
 			// One dismissal per user and announcement; the unique index makes a double
 			// click (or two tabs) harmless instead of a duplicate row.
-			$table->addUniqueIndex(['announcement_id', 'user_id'], 'announcement_banner_dis_au');
-			$table->addIndex(['user_id'], 'announcement_banner_dis_uid');
+			$table->addUniqueIndex(['announcement_id', 'user_id'], 'dashboard_announcements_dis_au');
+			$table->addIndex(['user_id'], 'dashboard_announcements_dis_uid');
 			$changed = true;
 		}
 

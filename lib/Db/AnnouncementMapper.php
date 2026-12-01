@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Db;
+namespace OCA\DashboardAnnouncements\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -19,7 +19,7 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<Announcement>
  */
 class AnnouncementMapper extends QBMapper {
-	public const TABLE = 'announcement_banner_ann';
+	public const TABLE = 'dashboard_announcements_ann';
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, self::TABLE, Announcement::class);

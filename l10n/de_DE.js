@@ -1,7 +1,7 @@
 OC.L10N.register(
-    "announcement_banner",
+    "dashboard_announcements",
     {
-    "Announcement Banner": "Ankündigungsbanner",
+    "Dashboard Announcements": "Dashboard-Ankündigungen",
     "Announcements appear as a banner at the top of every user's Dashboard. Users can close a banner, and it stays closed for them, unless you make it non-dismissible.": "Ankündigungen erscheinen für alle als Banner oben im Dashboard. Jede Person kann ein Banner schließen und sieht es danach nicht mehr, es sei denn, Sie legen fest, dass es nicht geschlossen werden kann.",
     "New announcement": "Neue Ankündigung",
     "Edit announcement": "Ankündigung bearbeiten",

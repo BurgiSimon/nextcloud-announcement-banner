@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-# Announcement Banner
+# Dashboard Announcements
 
 [![CI](https://github.com/BurgiSimon/nextcloud-announcement-banner/actions/workflows/ci.yml/badge.svg)](https://github.com/BurgiSimon/nextcloud-announcement-banner/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ other news where they will actually see it.
 
 ![The banner on the Dashboard](screenshots/dashboard.png)
 
-- **Write announcements** under *Administration settings > Announcement Banner*: a title,
+- **Write announcements** under *Administration settings > Dashboard Announcements*: a title,
   an optional message, a type (information, success, warning, error) and an optional
   "Learn more" link. A live preview shows exactly what users will see.
 - **Schedule them**: show a banner from a start date, hide it after an end date.
@@ -21,7 +21,7 @@ other news where they will actually see it.
   visible (an upcoming maintenance window) can be made non-dismissible.
 - **Delegate it**: give a group (a communications team, say) the management page under
   *Administration settings > Administration privileges* without making them admins.
-- **Automate it** from update scripts with `occ announcement_banner:create`.
+- **Automate it** from update scripts with `occ dashboard_announcements:create`.
 - **In English and German**, informal (*Deutsch (Persönlich)*) and formal
   (*Deutsch (Förmlich)*), following each account's language setting.
 
@@ -29,36 +29,60 @@ other news where they will actually see it.
 
 ## Install
 
-From a release tarball (`announcement_banner-<version>.tar.gz`):
+From a release tarball (`dashboard_announcements-<version>.tar.gz`):
 
 ```bash
-tar -xzf announcement_banner-1.0.0.tar.gz -C /var/www/nextcloud/custom_apps
-sudo -u www-data php occ app:enable announcement_banner
+tar -xzf dashboard_announcements-<version>.tar.gz -C /var/www/nextcloud/custom_apps
+sudo -u www-data php occ app:enable dashboard_announcements
 ```
 
 From a git checkout the frontend has to be built first (the built `js/` and `css/` are not
 in git):
 
 ```bash
-git clone https://github.com/BurgiSimon/nextcloud-announcement-banner.git custom_apps/announcement_banner
-cd custom_apps/announcement_banner
+git clone https://github.com/BurgiSimon/nextcloud-announcement-banner.git custom_apps/dashboard_announcements
+cd custom_apps/dashboard_announcements
 npm ci && npm run build
-sudo -u www-data php ../../occ app:enable announcement_banner
+sudo -u www-data php ../../occ app:enable dashboard_announcements
 ```
 
-The directory must be named `announcement_banner`, the app id.
+The directory must be named `dashboard_announcements`, the app id.
+
+## Coming from Announcement Banner
+
+Before version 2.0.0 this app was called Announcement Banner (app id `announcement_banner`,
+German name "Ankündigungsbanner"). It was renamed to tell it apart from another app store
+app with the same name. Install Dashboard Announcements while the old app is still
+installed: on installation it imports every announcement and every user's dismissed
+banners, once.
+
+```bash
+sudo -u www-data php occ app:enable dashboard_announcements
+```
+
+Check that both lists match (the Nextcloud log also records how many were imported),
+then remove the old app; while both are enabled, the Dashboard shows each banner twice:
+
+```bash
+sudo -u www-data php occ announcement_banner:list
+sudo -u www-data php occ dashboard_announcements:list
+sudo -u www-data php occ app:remove announcement_banner
+```
+
+If you had given a group the settings page under *Administration settings >
+Administration privileges*, give it again: it is listed as Dashboard Announcements now.
 
 ## Use it from the command line
 
 ```bash
 # publish; dates are UTC unless they name a zone, relative dates work too
-occ announcement_banner:create "Nextcloud was updated" --level=success \
+occ dashboard_announcements:create "Nextcloud was updated" --level=success \
     --message="New features are live." --link="https://nextcloud.com/changelog/" --ends="+7 days"
-occ announcement_banner:create "Maintenance on Saturday" --level=warning \
+occ dashboard_announcements:create "Maintenance on Saturday" --level=warning \
     --starts="2026-12-05 08:00 Europe/Zurich" --ends="2026-12-06 23:00 Europe/Zurich" --not-dismissible
 
-occ announcement_banner:list              # or --output=json
-occ announcement_banner:delete <id>
+occ dashboard_announcements:list              # or --output=json
+occ dashboard_announcements:delete <id>
 ```
 
 ## How it works
@@ -66,7 +90,7 @@ occ announcement_banner:delete <id>
 | Piece | Where |
 |---|---|
 | Banner on the Dashboard | `lib/Listener/DashboardBannerListener.php` listens to `BeforeTemplateRenderedEvent`, acts only on the Dashboard page, and passes the user's active announcements as initial state. When there is nothing to show, no script is loaded. `src/banner.js` inserts the banner between the greeting and the widgets. |
-| Data | `announcement_banner_ann` (announcements) and `announcement_banner_dis` (who dismissed what, unique per user and announcement), created by `lib/Migration/`. A deleted account's dismissals are removed (`UserDeletedListener`). |
+| Data | `dashboard_announcements_ann` (announcements) and `dashboard_announcements_dis` (who dismissed what, unique per user and announcement), created by `lib/Migration/`. A deleted account's dismissals are removed (`UserDeletedListener`). |
 | Rules | `lib/Service/AnnouncementService.php`: validation (links must be `http(s)://` or a path on this server, so never `javascript:`), schedule, dismissal. |
 | API | `GET/POST /api/announcements`, `PUT/DELETE /api/announcements/{id}`: admins and delegated groups only. `GET /api/banner`, `POST /api/banner/{id}/dismiss`: every logged-in user. |
 | Admin UI | `src/AdminSettings.vue` (Vue 3, `@nextcloud/vue`); the preview uses the same DOM code as the Dashboard (`src/bannerDom.js`). |
@@ -128,7 +152,7 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
 ## Release
 
 ```bash
-make appstore     # schema-checks appinfo/info.xml, builds, writes build/artifacts/announcement_banner-<version>.tar.gz
+make appstore     # schema-checks appinfo/info.xml, builds, writes build/artifacts/dashboard_announcements-<version>.tar.gz
 make package      # the same tarball without the schema check, for test installs
 ```
 

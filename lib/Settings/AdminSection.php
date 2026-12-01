@@ -7,15 +7,15 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Settings;
+namespace OCA\DashboardAnnouncements\Settings;
 
-use OCA\AnnouncementBanner\AppInfo\Application;
+use OCA\DashboardAnnouncements\AppInfo\Application;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\Settings\IIconSection;
 
 /**
- * The "Announcement Banner" entry in the left-hand list of Administration settings.
+ * The "Dashboard Announcements" entry in the left-hand list of Administration settings.
  * It holds one form, AdminSettings.
  */
 class AdminSection implements IIconSection {
@@ -30,7 +30,7 @@ class AdminSection implements IIconSection {
 	}
 
 	public function getName(): string {
-		return $this->l->t('Announcement Banner');
+		return $this->l->t('Dashboard Announcements');
 	}
 
 	public function getPriority(): int {

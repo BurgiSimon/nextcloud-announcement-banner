@@ -6,6 +6,6 @@
 import { createApp } from 'vue'
 import AdminSettings from './AdminSettings.vue'
 
-// Vite entry "admin" (vite.config.js): js/announcement_banner-admin.mjs, loaded by
+// Vite entry "admin" (vite.config.js): js/dashboard_announcements-admin.mjs, loaded by
 // AdminSettings::getForm() into the empty <div> of templates/admin.php.
-createApp(AdminSettings).mount('#announcement_banner_admin')
+createApp(AdminSettings).mount('#dashboard_announcements_admin')

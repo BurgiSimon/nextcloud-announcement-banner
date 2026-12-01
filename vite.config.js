@@ -8,7 +8,7 @@ import { createAppConfig } from '@nextcloud/vite-config'
 // One entry per script Nextcloud loads:
 // - banner: the Dashboard banner (DashboardBannerListener), plain DOM code, kept small
 // - admin:  the management form (AdminSettings::getForm()), Vue + @nextcloud/vue
-// Output: js/announcement_banner-<entry>.mjs and css/announcement_banner-<entry>.css,
+// Output: js/dashboard_announcements-<entry>.mjs and css/dashboard_announcements-<entry>.css,
 // exactly what Util::addScript() and Util::addStyle() load.
 export default createAppConfig({
 	banner: 'src/banner.js',

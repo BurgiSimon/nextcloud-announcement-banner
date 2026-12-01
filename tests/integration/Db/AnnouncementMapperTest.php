@@ -7,11 +7,11 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Tests\Integration\Db;
+namespace OCA\DashboardAnnouncements\Tests\Integration\Db;
 
-use OCA\AnnouncementBanner\Db\Announcement;
-use OCA\AnnouncementBanner\Db\AnnouncementMapper;
-use OCA\AnnouncementBanner\Db\DismissalMapper;
+use OCA\DashboardAnnouncements\Db\Announcement;
+use OCA\DashboardAnnouncements\Db\AnnouncementMapper;
+use OCA\DashboardAnnouncements\Db\DismissalMapper;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;

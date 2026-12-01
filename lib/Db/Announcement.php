@@ -7,13 +7,13 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Db;
+namespace OCA\DashboardAnnouncements\Db;
 
 use OCP\AppFramework\Db\Entity;
 use OCP\DB\Types;
 
 /**
- * One announcement, one row of announcement_banner_ann.
+ * One announcement, one row of dashboard_announcements_ann.
  *
  * Nullable columns have nullable properties: the generated setter assigns the value
  * from the database straight into the property, and null into a non-nullable typed

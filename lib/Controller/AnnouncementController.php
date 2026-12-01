@@ -7,13 +7,13 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Controller;
+namespace OCA\DashboardAnnouncements\Controller;
 
-use OCA\AnnouncementBanner\AppInfo\Application;
-use OCA\AnnouncementBanner\Exception\NotFoundException;
-use OCA\AnnouncementBanner\Exception\ValidationException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
-use OCA\AnnouncementBanner\Settings\AdminSettings;
+use OCA\DashboardAnnouncements\AppInfo\Application;
+use OCA\DashboardAnnouncements\Exception\NotFoundException;
+use OCA\DashboardAnnouncements\Exception\ValidationException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Settings\AdminSettings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
@@ -24,7 +24,7 @@ use OCP\IRequest;
 /**
  * Managing announcements. None of these routes carries #[NoAdminRequired], so they
  * are admin-only; #[AuthorizedAdminSetting] additionally admits the groups an admin
- * has delegated the "Announcement Banner" settings to (Administration privileges).
+ * has delegated the "Dashboard Announcements" settings to (Administration privileges).
  *
  * Parameters arrive from the JSON body. Text parameters are nullable so that a client
  * sending null gets a validation message rather than a TypeError.

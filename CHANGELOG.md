@@ -5,11 +5,30 @@
 
 # Changelog
 
-All notable changes to Announcement Banner. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the app uses
-[Semantic Versioning](https://semver.org/).
+All notable changes to Dashboard Announcements. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the app uses
+[Semantic Versioning](https://semver.org/), and the version headings are written the way
+the Nextcloud app store reads them (`## 1.1.0 – 2026-12-01`). A German version is in
+[CHANGELOG.de.md](CHANGELOG.de.md).
 
-## [1.1.0] - 2026-12-01
+## 2.0.0 – Unreleased
+
+### Changed
+- Renamed from "Announcement Banner" (app id `announcement_banner`) to "Dashboard
+  Announcements" (app id `dashboard_announcements`), to tell it apart from another app
+  in the app store with the same name. The `occ` commands are now
+  `dashboard_announcements:create`, `:list` and `:delete`.
+- Groups that were given the settings page under Administration privileges have to be
+  given it again, now listed as Dashboard Announcements.
+
+### Added
+- Installing Dashboard Announcements on a server that still has Announcement Banner
+  imports all its announcements and every user's dismissed banners. Remove the old app
+  afterwards: while both are enabled, the Dashboard shows each banner twice.
+- SECURITY.md describing how to report security issues.
+- German changelog.
+
+## 1.1.0 – 2026-12-01
 
 ### Added
 - German translation in both of Nextcloud's variants: Deutsch (Persönlich) with "du"
@@ -17,7 +36,7 @@ All notable changes to Announcement Banner. The format follows
   and the error messages, and follows each account's language setting.
 - German name, summary and description for the app store.
 
-## [1.0.0] - 2026-11-27
+## 1.0.0 – 2026-11-27
 
 ### Added
 - Announcements shown as a banner on the Dashboard, between the greeting and the
@@ -29,6 +48,3 @@ All notable changes to Announcement Banner. The format follows
   made non-dismissible.
 - The management page can be delegated to a group under Administration privileges.
 - `occ announcement_banner:create`, `:list` and `:delete` for update scripts.
-
-[1.1.0]: https://github.com/BurgiSimon/nextcloud-announcement-banner/releases/tag/v1.1.0
-[1.0.0]: https://github.com/BurgiSimon/nextcloud-announcement-banner/releases/tag/v1.0.0
