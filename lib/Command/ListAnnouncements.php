@@ -7,9 +7,9 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Command;
+namespace OCA\DashboardAnnouncements\Command;
 
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
@@ -17,7 +17,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * occ announcement_banner:list [--output=json]
+ * occ dashboard_announcements:list [--output=json]
  */
 class ListAnnouncements extends Command {
 	public function __construct(
@@ -27,7 +27,7 @@ class ListAnnouncements extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('announcement_banner:list')
+		$this->setName('dashboard_announcements:list')
 			->setDescription('List all announcements with their status')
 			->addOption('output', null, InputOption::VALUE_REQUIRED, 'Output format: table or json', 'table');
 	}

@@ -23,7 +23,7 @@ export default defineConfig({
 	reporter: process.env.CI ? [['dot'], ['github']] : [['list']],
 	use: {
 		// Nextcloud serves its routes under /index.php/, so keeping it in the base URL
-		// lets specs use relative paths like 'apps/announcement_banner/'.
+		// lets specs use relative paths like 'apps/dashboard_announcements/'.
 		baseURL: baseURL + '/index.php/',
 		trace: 'on-first-retry',
 		video: 'on-first-retry',

@@ -61,40 +61,40 @@ function prefersReducedMotion() {
  */
 function renderItem(announcement, options, onEmpty) {
 	const level = ICONS[announcement.level] ? announcement.level : 'info'
-	const item = element('div', `announcement-banner__item announcement-banner__item--${level}`)
+	const item = element('div', `dashboard-announcements__item dashboard-announcements__item--${level}`)
 	item.dataset.announcementId = String(announcement.id ?? '')
 
-	item.append(icon(ICONS[level], 'announcement-banner__icon'))
+	item.append(icon(ICONS[level], 'dashboard-announcements__icon'))
 
-	const body = element('div', 'announcement-banner__body')
-	const title = element('h3', 'announcement-banner__title')
+	const body = element('div', 'dashboard-announcements__body')
+	const title = element('h3', 'dashboard-announcements__title')
 	// The colour and icon carry the type for sighted users; say it for everyone else.
 	title.append(element('span', 'hidden-visually', `${options.levelLabels?.[level] ?? level}: `))
 	title.append(document.createTextNode(announcement.title))
 	body.append(title)
 
 	if (announcement.message) {
-		body.append(element('p', 'announcement-banner__message', announcement.message))
+		body.append(element('p', 'dashboard-announcements__message', announcement.message))
 	}
 
 	if (announcement.linkUrl && isSafeLink(announcement.linkUrl)) {
-		const link = element('a', 'announcement-banner__link', options.learnMore)
+		const link = element('a', 'dashboard-announcements__link', options.learnMore)
 		link.href = announcement.linkUrl
 		if (/^https?:/i.test(announcement.linkUrl)) {
 			link.target = '_blank'
 			link.rel = 'noopener noreferrer'
-			link.append(icon(mdiOpenInNew, 'announcement-banner__link-icon'))
+			link.append(icon(mdiOpenInNew, 'dashboard-announcements__link-icon'))
 		}
 		body.append(link)
 	}
 	item.append(body)
 
 	if (announcement.dismissible) {
-		const close = element('button', 'announcement-banner__close')
+		const close = element('button', 'dashboard-announcements__close')
 		close.type = 'button'
 		close.setAttribute('aria-label', options.dismissLabel(announcement.title))
 		close.title = options.dismissLabel(announcement.title)
-		close.append(icon(mdiClose, 'announcement-banner__close-icon'))
+		close.append(icon(mdiClose, 'dashboard-announcements__close-icon'))
 		close.addEventListener('click', async () => {
 			close.disabled = true
 			const ok = await options.onDismiss(announcement.id)
@@ -109,7 +109,7 @@ function renderItem(announcement, options, onEmpty) {
 			if (prefersReducedMotion()) {
 				remove()
 			} else {
-				item.classList.add('announcement-banner__item--leaving')
+				item.classList.add('dashboard-announcements__item--leaving')
 				item.addEventListener('transitionend', remove, { once: true })
 				// In case no transition runs (hidden tab, styles not loaded).
 				setTimeout(remove, 400)
@@ -132,10 +132,10 @@ function renderItem(announcement, options, onEmpty) {
  * @return {HTMLElement} the region, not yet attached to the page
  */
 export function renderBanner(announcements, options) {
-	const region = element('section', 'announcement-banner')
+	const region = element('section', 'dashboard-announcements')
 	region.setAttribute('aria-label', options.regionLabel)
 	const onEmpty = () => {
-		if (!region.querySelector('.announcement-banner__item')) {
+		if (!region.querySelector('.dashboard-announcements__item')) {
 			region.remove()
 		}
 	}

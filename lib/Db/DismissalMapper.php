@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Db;
+namespace OCA\DashboardAnnouncements\Db;
 
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\Exception;
@@ -18,7 +18,7 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<Dismissal>
  */
 class DismissalMapper extends QBMapper {
-	public const TABLE = 'announcement_banner_dis';
+	public const TABLE = 'dashboard_announcements_dis';
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, self::TABLE, Dismissal::class);

@@ -7,9 +7,9 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Tests\Unit\Db;
+namespace OCA\DashboardAnnouncements\Tests\Unit\Db;
 
-use OCA\AnnouncementBanner\Db\Announcement;
+use OCA\DashboardAnnouncements\Db\Announcement;
 use PHPUnit\Framework\TestCase;
 
 class AnnouncementTest extends TestCase {

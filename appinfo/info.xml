@@ -5,26 +5,26 @@
 -->
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-	<id>announcement_banner</id>
-	<name>Announcement Banner</name>
-	<name lang="de">Ankündigungsbanner</name>
+	<id>dashboard_announcements</id>
+	<name>Dashboard Announcements</name>
+	<name lang="de">Dashboard-Ankündigungen</name>
 	<summary>Show admin announcements as a banner on the Dashboard</summary>
 	<summary lang="de">Ankündigungen der Administration als Banner im Dashboard anzeigen</summary>
 	<description><![CDATA[Tell your users about updates, maintenance windows and other news where they
 will see it: as a banner at the top of the Dashboard, Nextcloud's home page.
 
-- Admins write announcements under **Administration settings > Announcement Banner**:
+- Admins write announcements under **Administration settings > Dashboard Announcements**:
   a title, an optional message, a type (information, success, warning, error) and an
   optional "Learn more" link.
 - Schedule them: a banner can appear from a start date and disappear after an end date.
 - Users close a banner once and it stays closed for them; announcements that must stay
   visible (an upcoming maintenance window, for example) can be made non-dismissible.
 - Hand the management page to a group of non-admins under **Administration privileges**.
-- Automate it from update scripts with `occ announcement_banner:create`.]]></description>
+- Automate it from update scripts with `occ dashboard_announcements:create`.]]></description>
 	<description lang="de"><![CDATA[Über Updates, Wartungsfenster und andere Neuigkeiten dort informieren, wo alle sie sehen:
 als Banner oben im Dashboard, der Startseite von Nextcloud.
 
-- Die Administration verfasst Ankündigungen unter **Administrationseinstellungen > Ankündigungsbanner**:
+- Die Administration verfasst Ankündigungen unter **Administrationseinstellungen > Dashboard-Ankündigungen**:
   einen Titel, eine optionale Nachricht, einen Typ (Information, Erfolg, Warnung, Fehler) und einen
   optionalen „Mehr erfahren“-Link.
 - Zeitlich planen: Ein Banner kann ab einem Startdatum erscheinen und nach einem Enddatum verschwinden.
@@ -33,11 +33,11 @@ als Banner oben im Dashboard, der Startseite von Nextcloud.
   dass sie nicht geschlossen werden können.
 - Unter **Administrationsrechte** einer Gruppe, die nicht zur Administration gehört, Zugriff auf die
   Verwaltungsseite geben.
-- Per `occ announcement_banner:create` aus Update-Skripten heraus automatisieren.]]></description>
-	<version>1.1.0</version>
+- Per `occ dashboard_announcements:create` aus Update-Skripten heraus automatisieren.]]></description>
+	<version>2.0.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://github.com/BurgiSimon">BurgiSimon</author>
-	<namespace>AnnouncementBanner</namespace>
+	<namespace>DashboardAnnouncements</namespace>
 	<category>dashboard</category>
 	<category>organization</category>
 	<website>https://github.com/BurgiSimon/nextcloud-announcement-banner</website>
@@ -49,13 +49,19 @@ als Banner oben im Dashboard, der Startseite von Nextcloud.
 		<php min-version="8.2"/>
 		<nextcloud min-version="34" max-version="35"/>
 	</dependencies>
+	<repair-steps>
+		<!-- Carries announcements over from this app's former id, announcement_banner. -->
+		<install>
+			<step>OCA\DashboardAnnouncements\Migration\ImportFromAnnouncementBanner</step>
+		</install>
+	</repair-steps>
 	<commands>
-		<command>OCA\AnnouncementBanner\Command\Create</command>
-		<command>OCA\AnnouncementBanner\Command\ListAnnouncements</command>
-		<command>OCA\AnnouncementBanner\Command\Delete</command>
+		<command>OCA\DashboardAnnouncements\Command\Create</command>
+		<command>OCA\DashboardAnnouncements\Command\ListAnnouncements</command>
+		<command>OCA\DashboardAnnouncements\Command\Delete</command>
 	</commands>
 	<settings>
-		<admin>OCA\AnnouncementBanner\Settings\AdminSettings</admin>
-		<admin-section>OCA\AnnouncementBanner\Settings\AdminSection</admin-section>
+		<admin>OCA\DashboardAnnouncements\Settings\AdminSettings</admin>
+		<admin-section>OCA\DashboardAnnouncements\Settings\AdminSection</admin-section>
 	</settings>
 </info>

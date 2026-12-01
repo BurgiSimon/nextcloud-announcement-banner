@@ -7,13 +7,13 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Controller;
+namespace OCA\DashboardAnnouncements\Controller;
 
-use OCA\AnnouncementBanner\AppInfo\Application;
-use OCA\AnnouncementBanner\Db\Announcement;
-use OCA\AnnouncementBanner\Exception\NotFoundException;
-use OCA\AnnouncementBanner\Exception\ValidationException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\AppInfo\Application;
+use OCA\DashboardAnnouncements\Db\Announcement;
+use OCA\DashboardAnnouncements\Exception\NotFoundException;
+use OCA\DashboardAnnouncements\Exception\ValidationException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;

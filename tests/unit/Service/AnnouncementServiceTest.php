@@ -7,14 +7,14 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Tests\Unit\Service;
+namespace OCA\DashboardAnnouncements\Tests\Unit\Service;
 
-use OCA\AnnouncementBanner\Db\Announcement;
-use OCA\AnnouncementBanner\Db\AnnouncementMapper;
-use OCA\AnnouncementBanner\Db\DismissalMapper;
-use OCA\AnnouncementBanner\Exception\NotFoundException;
-use OCA\AnnouncementBanner\Exception\ValidationException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Db\Announcement;
+use OCA\DashboardAnnouncements\Db\AnnouncementMapper;
+use OCA\DashboardAnnouncements\Db\DismissalMapper;
+use OCA\DashboardAnnouncements\Exception\NotFoundException;
+use OCA\DashboardAnnouncements\Exception\ValidationException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IL10N;

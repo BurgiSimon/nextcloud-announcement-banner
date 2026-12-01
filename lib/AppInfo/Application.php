@@ -7,10 +7,10 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\AppInfo;
+namespace OCA\DashboardAnnouncements\AppInfo;
 
-use OCA\AnnouncementBanner\Listener\DashboardBannerListener;
-use OCA\AnnouncementBanner\Listener\UserDeletedListener;
+use OCA\DashboardAnnouncements\Listener\DashboardBannerListener;
+use OCA\DashboardAnnouncements\Listener\UserDeletedListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -24,7 +24,7 @@ use OCP\User\Events\UserDeletedEvent;
  * listeners, which are only constructed when their event fires.
  */
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'announcement_banner';
+	public const APP_ID = 'dashboard_announcements';
 
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);

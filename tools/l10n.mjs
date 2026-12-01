@@ -25,7 +25,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
-const APP_ID = 'announcement_banner'
+const APP_ID = 'dashboard_announcements'
 const PLURAL_FORMS = {
 	de: 'nplurals=2; plural=(n != 1);',
 	de_DE: 'nplurals=2; plural=(n != 1);',

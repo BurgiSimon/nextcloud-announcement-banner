@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcSettingsSection :name="t(APP_ID, 'Announcement Banner')"
+	<NcSettingsSection :name="t(APP_ID, 'Dashboard Announcements')"
 		:description="t(APP_ID, 'Announcements appear as a banner at the top of every user\'s Dashboard. Users can close a banner, and it stays closed for them, unless you make it non-dismissible.')">
 		<form ref="formElement"
 			class="announcement-form"
@@ -32,7 +32,7 @@
 						:key="level"
 						v-model="form.level"
 						:value="level"
-						name="announcement_banner_level"
+						name="dashboard_announcements_level"
 						type="radio"
 						button-variant
 						button-variant-grouped="horizontal">
@@ -49,7 +49,7 @@
 
 			<div class="announcement-form__schedule">
 				<div class="announcement-form__date">
-					<NcDateTimePickerNative id="announcement_banner_starts"
+					<NcDateTimePickerNative id="dashboard_announcements_starts"
 						v-model="form.startsAt"
 						type="datetime-local"
 						:label="t(APP_ID, 'Show from (optional)')" />
@@ -64,7 +64,7 @@
 					</NcButton>
 				</div>
 				<div class="announcement-form__date">
-					<NcDateTimePickerNative id="announcement_banner_ends"
+					<NcDateTimePickerNative id="dashboard_announcements_ends"
 						v-model="form.endsAt"
 						type="datetime-local"
 						:min="form.startsAt"
@@ -190,7 +190,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import BannerPreview from './components/BannerPreview.vue'
 import { levelLabels } from './levels.js'
 
-const APP_ID = 'announcement_banner'
+const APP_ID = 'dashboard_announcements'
 const api = (path = '') => generateUrl(`/apps/${APP_ID}/api/announcements${path}`)
 
 const levels = levelLabels()

@@ -14,7 +14,7 @@ import { levelLabels } from '../levels.js'
 // The Dashboard's stylesheet, so the admin page draws the preview with the same rules.
 import '../banner.css'
 
-const APP_ID = 'announcement_banner'
+const APP_ID = 'dashboard_announcements'
 
 const props = defineProps({
 	/** {title, message, level, linkUrl, dismissible} */
@@ -63,7 +63,7 @@ watch(() => ({ ...props.announcement }), draw, { deep: true })
 	background-color: var(--color-primary-element);
 }
 
-.banner-preview :deep(.announcement-banner) {
+.banner-preview :deep(.dashboard-announcements) {
 	margin-bottom: 0;
 	max-width: none;
 }

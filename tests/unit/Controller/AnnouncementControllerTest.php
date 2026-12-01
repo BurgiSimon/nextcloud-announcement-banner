@@ -7,14 +7,14 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Tests\Unit\Controller;
+namespace OCA\DashboardAnnouncements\Tests\Unit\Controller;
 
-use OCA\AnnouncementBanner\Controller\AnnouncementController;
-use OCA\AnnouncementBanner\Db\Announcement;
-use OCA\AnnouncementBanner\Exception\NotFoundException;
-use OCA\AnnouncementBanner\Exception\ValidationException;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
-use OCA\AnnouncementBanner\Settings\AdminSettings;
+use OCA\DashboardAnnouncements\Controller\AnnouncementController;
+use OCA\DashboardAnnouncements\Db\Announcement;
+use OCA\DashboardAnnouncements\Exception\NotFoundException;
+use OCA\DashboardAnnouncements\Exception\ValidationException;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Settings\AdminSettings;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;

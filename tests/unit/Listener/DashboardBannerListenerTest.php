@@ -7,10 +7,10 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Tests\Unit\Listener;
+namespace OCA\DashboardAnnouncements\Tests\Unit\Listener;
 
-use OCA\AnnouncementBanner\Listener\DashboardBannerListener;
-use OCA\AnnouncementBanner\Service\AnnouncementService;
+use OCA\DashboardAnnouncements\Listener\DashboardBannerListener;
+use OCA\DashboardAnnouncements\Service\AnnouncementService;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;

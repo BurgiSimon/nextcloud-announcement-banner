@@ -1,5 +1,5 @@
 {
-    "name": "nextcloud/announcement_banner",
+    "name": "nextcloud/dashboard_announcements",
     "description": "Show admin announcements as a banner on the Nextcloud Dashboard",
     "license": "AGPL-3.0-or-later",
     "type": "project",
@@ -19,7 +19,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "OCA\\AnnouncementBanner\\": "lib/",
+            "OCA\\DashboardAnnouncements\\": "lib/",
             "OCP\\": "vendor/nextcloud/ocp/OCP/"
         }
     },

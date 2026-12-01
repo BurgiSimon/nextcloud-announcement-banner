@@ -21,5 +21,5 @@ require_once __DIR__ . '/../vendor/autoload.php';
 $serverRoot = getenv('NEXTCLOUD_ROOT') ?: __DIR__ . '/../../..';
 if (file_exists($serverRoot . '/lib/base.php')) {
 	require_once $serverRoot . '/lib/base.php';
-	\OC_App::loadApp('announcement_banner');
+	\OC_App::loadApp('dashboard_announcements');
 }

@@ -7,13 +7,13 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\AnnouncementBanner\Db;
+namespace OCA\DashboardAnnouncements\Db;
 
 use OCP\AppFramework\Db\Entity;
 use OCP\DB\Types;
 
 /**
- * A user closed the banner of one announcement. One row of announcement_banner_dis.
+ * A user closed the banner of one announcement. One row of dashboard_announcements_dis.
  *
  * @method int getAnnouncementId()
  * @method void setAnnouncementId(int $announcementId)
