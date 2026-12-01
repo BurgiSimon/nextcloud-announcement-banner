@@ -1,6 +1,6 @@
 {
     "name": "announcement_banner",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Show admin announcements as a banner on the Nextcloud Dashboard",
     "license": "AGPL-3.0-or-later",
     "private": true,
