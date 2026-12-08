@@ -12,18 +12,18 @@
 # - publish: if the tag still points at the commit that was built, the tarball is
 #            attached to the tag's GitHub release. The release is created with the
 #            changelog section as its notes, or, if one already exists for the tag (a
-#            draft, say), the tarball is only attached to it.
+#            draft, say), the tarball is only attached to it and a draft stays a draft.
+#            More than one release for the tag (drafts included) stops the job.
 #
 # Pre-releases (v2.1.0-beta.1) are not handled: the app store reads their changelog from
 # an "## [Unreleased]" section, which does not fit the dated sections required here.
 #
 # Nothing is published unless every job before it passed, and a tarball that is already
 # attached to the release is never replaced (builds are not byte-for-byte reproducible,
-# and the attached one may be the one signed for the app store). The only exception is
-# a draft that this workflow itself left behind when it was stopped halfway, which was
-# never public. So re-running a failed run is safe. Only the publish job can write to
-# the repository; it runs no checkout and no npm. Publishing to the Nextcloud app store
-# (which needs the signing key) stays manual, see "Release" in README.md.
+# and the attached one may be the one signed for the app store), and the workflow never
+# publishes a draft. So re-running a failed run is safe. Only the publish job can write
+# to the repository; it runs no checkout and no npm. Publishing to the Nextcloud app
+# store (which needs the signing key) stays manual, see "Release" in README.md.
 #
 # Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
 name: Release
@@ -235,7 +235,7 @@ jobs:
           # `gh release view`: it reports a failed lookup as "not found", and a second
           # release would then be created next to an existing draft.
           gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | select(.tag_name == env.TAG) | {id, draft, name, author: .author.login, assets: [.assets[].name]}' \
+            --jq '.[] | select(.tag_name == env.TAG) | {draft, assets: [.assets[] | {name, state}]}' \
             > existing.json
           COUNT=$(jq -s length existing.json)
           if [ "$COUNT" -gt 1 ]; then
@@ -243,22 +243,21 @@ jobs:
             exit 1
           elif [ "$COUNT" -eq 0 ]; then
             gh release create "$TAG" "$NAME" --verify-tag --title "$TITLE" --notes-file notes.md
-          elif jq -e --arg title "$TITLE" '.draft and .author == "github-actions[bot]" and .name == $title' existing.json > /dev/null; then
-            # `gh release create` makes a draft, uploads the tarball, then publishes the
-            # draft. An earlier run stopped in between left this one, which was never
-            # public: give it this run's tarball and publish it.
-            gh release upload "$TAG" "$NAME" --clobber
-            gh api -X PATCH "repos/$GH_REPO/releases/$(jq .id existing.json)" -F draft=false > /dev/null
           else
-            # Made by hand: keep its text and draft state, and never replace a tarball
-            # that is already attached.
-            if jq -e --arg name "$NAME" '.assets | index($name)' existing.json > /dev/null; then
+            # Made by hand, or left by a run that was stopped halfway (gh release create
+            # makes a draft first): keep its text and draft state, and never replace a
+            # tarball that is attached completely.
+            STATE=$(jq -r --arg name "$NAME" '[.assets[] | select(.name == $name) | .state][0] // "none"' existing.json)
+            if [ "$STATE" = uploaded ]; then
               echo "::warning::The $TAG release already has $NAME attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
-            else
+            elif [ "$STATE" = none ]; then
               gh release upload "$TAG" "$NAME"
+            else
+              # An upload that never finished, so nobody can have downloaded it.
+              gh release upload "$TAG" "$NAME" --clobber
             fi
             if jq -e .draft existing.json > /dev/null; then
-              echo "::notice::The $TAG release is a draft, and stays one until you publish it."
+              echo "::warning::The $TAG release is a draft, so it was not published. Check it and publish it on GitHub."
             fi
           fi
           gh api --paginate "repos/$GH_REPO/releases?per_page=100" \

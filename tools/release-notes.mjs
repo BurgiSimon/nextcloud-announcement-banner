@@ -9,14 +9,19 @@
  *   node tools/release-notes.mjs 2.0.0 [CHANGELOG.md]
  *
  * The changelog wraps its lines at about 90 characters, but GitHub shows every line break
- * in release notes, so a wrapped list item would break off mid-sentence there. Lines that
- * continue a paragraph or a list item are therefore joined. Everything else is printed
- * as it is: headings, fenced and indented code, tables, block quotes, HTML, and lines
- * that end in a hard break (two spaces or a backslash).
+ * in release notes, so a wrapped list item would break off mid-sentence there. The
+ * section is therefore parsed as GitHub Flavored Markdown, and only its soft line breaks
+ * (a line that continues the text of a paragraph, list item, quote or heading) are
+ * replaced by a space. Everything else stays exactly as written: code, tables, HTML,
+ * link definitions and hard line breaks. Link definitions the section uses but that sit
+ * elsewhere in the file are added at its end, so the links keep working.
  *
  * Used by .github/workflows/release.yml. Exits 1 if the section is missing or empty.
  */
 import { readFileSync } from 'node:fs'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { gfmFromMarkdown } from 'mdast-util-gfm'
+import { gfm } from 'micromark-extension-gfm'
 
 const [version, file = 'CHANGELOG.md'] = process.argv.slice(2)
 if (!version) {
@@ -24,105 +29,80 @@ if (!version) {
 	process.exit(2)
 }
 
-const lines = readFileSync(file, 'utf8').split(/\r?\n/)
-const start = lines.findIndex((line) => /^## /.test(line) && line.split(/\s+/)[1] === version)
-if (start === -1) {
+const source = readFileSync(file, 'utf8')
+const tree = fromMarkdown(source, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+const slice = (node) => source.slice(node.position.start.offset, node.position.end.offset)
+
+// The section: from the end of its heading to the next "# " or "## " heading (an
+// underlined heading inside the section does not end it, as for the app store).
+const headings = tree.children.filter((node) => node.type === 'heading' && node.depth <= 2
+	&& slice(node).startsWith('#'))
+const heading = headings.find((node) => node.depth === 2 && slice(node).split(/\s+/)[1] === version)
+if (!heading) {
 	console.error(`${file} has no "## ${version}" section.`)
 	process.exit(1)
 }
+const start = heading.position.end.offset
+const end = headings.find((node) => node.position.start.offset > start)?.position.start.offset ?? source.length
+const inSection = (node) => node.position.start.offset >= start && node.position.end.offset <= end
 
-/** Leading spaces, with a tab counting as four. */
-const indentOf = (line) => line.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length
-
-const out = []
-// The paragraph or list item being joined: its text so far, and for a list item the
-// indentation of its marker (null for a plain paragraph).
-let block = null
-// The previous block was a list item, so an indented line after a blank line belongs
-// to it rather than being code.
-let inList = false
-// The opening fence (``` or ~~~) while inside a fenced code block.
-let fence = null
-
-const flush = () => {
-	if (block) {
-		out.push(block.text)
+/** Calls visit for the node and every node below it. */
+const walk = (node, visit) => {
+	visit(node)
+	for (const child of node.children ?? []) {
+		walk(child, visit)
 	}
-	block = null
 }
 
-for (const line of lines.slice(start + 1)) {
-	if (fence) {
-		out.push(line)
-		if (line.trim().startsWith(fence)) {
-			fence = null
+// Soft line breaks are the line endings inside text nodes. Each one, with the spaces
+// before it and the next line's indentation and quote markers, becomes one space. Not
+// after a GitHub alert marker ("> [!NOTE]"), which has to stay on a line of its own.
+const alert = /^[ \t>]*\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/i
+const joins = []
+walk(tree, (node) => {
+	if (node.type !== 'text' || !inSection(node)) {
+		return
+	}
+	const text = slice(node)
+	for (const match of text.matchAll(/\r?\n/g)) {
+		let from = node.position.start.offset + match.index
+		let to = from + match[0].length
+		if (alert.test(source.slice(source.lastIndexOf('\n', from - 1) + 1, from))) {
+			continue
 		}
-		continue
-	}
-	if (/^## /.test(line)) {
-		break
-	}
-	const opening = line.match(/^ {0,3}(`{3,}|~{3,})/)
-	if (opening) {
-		flush()
-		fence = opening[1]
-		out.push(line)
-		continue
-	}
-	if (line.trim() === '') {
-		flush()
-		// One blank line between blocks, none at the start.
-		if (out.length > 0 && out[out.length - 1] !== '') {
-			out.push('')
+		while (from > start && /[ \t]/.test(source[from - 1])) {
+			from--
 		}
-		continue
+		while (to < end && /[ \t>]/.test(source[to])) {
+			to++
+		}
+		joins.push([from, to])
 	}
-	// Headings, tables, block quotes and HTML stand on their own lines.
-	if (/^ {0,3}(#{1,6}(\s|$)|\||>|<)/.test(line)) {
-		flush()
-		inList = false
-		out.push(line)
-		continue
-	}
-	const indent = indentOf(line)
-	const item = line.match(/^[ \t]*(?:[-*+]|(\d{1,9})[.)])(?:[ \t]|$)/)
-	// A numbered line only starts an item where Markdown would: at the start of a block,
-	// as "1.", or level with (or left of) the item before it. Otherwise "34. and more"
-	// wrapped onto its own line is just the rest of the sentence.
-	const startsItem = item && (item[1] === undefined || !block || item[1] === '1'
-		|| (block.itemIndent !== null && indent <= block.itemIndent))
-	if (startsItem) {
-		flush()
-		block = { text: line, itemIndent: indent }
-		inList = true
-		continue
-	}
-	if (!block && indent >= 4 && !inList) {
-		// Indented code.
-		out.push(line)
-		continue
-	}
-	if (block && /( {2}|\\)$/.test(block.text)) {
-		// A hard line break: keep it.
-		out.push(block.text)
-		block = { text: line, itemIndent: block.itemIndent }
-		continue
-	}
-	if (block) {
-		block.text += ' ' + line.trim()
-	} else {
-		block = { text: line, itemIndent: null }
-		inList = inList && indent > 0
-	}
+})
+let notes = source.slice(start, end)
+for (const [from, to] of joins.sort((a, b) => b[0] - a[0])) {
+	notes = notes.slice(0, from - start) + ' ' + notes.slice(to - start)
 }
-flush()
 
-while (out.length > 0 && out[out.length - 1].trim() === '') {
-	out.pop()
-}
-const notes = out.join('\n')
-if (notes.trim() === '') {
+// Link definitions ([#31]: https://…) used in the section but written outside it.
+const used = new Set()
+walk(tree, (node) => {
+	if ((node.type === 'linkReference' || node.type === 'imageReference') && inSection(node)) {
+		used.add(node.identifier)
+	}
+})
+const definitions = []
+walk(tree, (node) => {
+	if (node.type === 'definition' && used.has(node.identifier) && !inSection(node)) {
+		used.delete(node.identifier)
+		definitions.push(slice(node))
+	}
+})
+
+// No blank lines at the start or the end.
+notes = notes.replace(/^([ \t]*\r?\n)+/, '').trimEnd()
+if (notes === '') {
 	console.error(`The ${version} section of ${file} is empty.`)
 	process.exit(1)
 }
-console.log(notes)
+console.log(definitions.length > 0 ? `${notes}\n\n${definitions.join('\n')}` : notes)

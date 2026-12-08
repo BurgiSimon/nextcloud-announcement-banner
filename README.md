@@ -197,16 +197,14 @@ The run also stops before publishing if the tag was moved or deleted while it ra
 run for the tag as it is now publishes it.
 
 If a release for the tag already exists (a draft you wrote, say), the workflow only
-attaches the tarball to it and leaves the rest as it is: a draft stays a draft until you
-publish it. A tarball already attached to the release is never replaced, because every
+attaches the tarball to it and leaves the rest as it is. It never publishes a draft,
+not even one left by a run that was stopped halfway (the release is created as a draft
+until its tarball is uploaded): the run ends with a warning, and you publish the draft
+on GitHub. A tarball already attached to the release is never replaced, because every
 build differs byte for byte and the attached one may be the one signed for the app
 store. To have a re-run attach a new build, delete the tarball from the release first.
-Two exceptions:
-- if there is more than one release for the tag (drafts included), the run stops
-  without publishing: delete the extra ones and re-run it;
-- a draft left behind by a run of this workflow that was stopped halfway (the release
-  is created as a draft until the tarball is uploaded) gets the re-run's tarball and is
-  published.
+If there is more than one release for the tag (drafts included), the run stops without
+publishing: delete the extra ones and re-run it.
 
 Publishing to the Nextcloud app store is not automated, because it needs the app's
 signing key. Sign the tarball attached to the GitHub release, not one built locally
