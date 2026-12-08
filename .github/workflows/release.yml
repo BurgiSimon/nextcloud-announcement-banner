@@ -1,0 +1,262 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Pushing a version tag (git tag v2.0.0 && git push origin v2.0.0) publishes it:
+# - check:   the tag names the version in appinfo/info.xml, package.json and
+#            package-lock.json, the tagged commit is on main, and both changelogs have
+#            a dated section for the version (CHANGELOG.md's are the release notes)
+# - ci:      the whole of ci.yml on the tagged commit: build, unit tests, Psalm, and
+#            Nextcloud 34 and 35 with the database and browser tests
+# - build:   `make appstore` builds dashboard_announcements-<version>.tar.gz, which is
+#            checked and kept as a workflow artifact together with the release notes
+# - publish: if the tag still points at the commit that was built, the tarball is
+#            attached to the tag's GitHub release. The release is created with the
+#            changelog section as its notes, or, if one already exists for the tag (a
+#            draft, say), the tarball is only attached to it.
+#
+# Nothing is published unless every job before it passed, and a tarball that is already
+# attached to the release is never replaced (builds are not byte-for-byte reproducible,
+# and the attached one may be the one signed for the app store). So re-running a failed
+# run is safe. Only the publish job can write to the repository; it runs no checkout and
+# no npm. Publishing to the Nextcloud app store (which needs the signing key) stays
+# manual, see "Release" in README.md.
+#
+# Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Tag, version and changelogs agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All branches, to tell whether the tagged commit is on main.
+          fetch-depth: 0
+
+      - name: The tag names the version in appinfo/info.xml and package.json
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -n 1)
+          PACKAGE=$(jq -r .version package.json)
+          LOCK=$(jq -r '.version + " " + .packages[""].version' package-lock.json)
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not a version tag like v2.0.0 or v2.1.0-beta.1"
+            exit 1
+          fi
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error file=appinfo/info.xml::The tag is $TAG, but appinfo/info.xml says <version>$VERSION</version>. Bump the version, commit, and tag that commit."
+            exit 1
+          fi
+          if [ "$PACKAGE" != "$VERSION" ]; then
+            echo "::error file=package.json::package.json says version $PACKAGE, appinfo/info.xml says $VERSION."
+            exit 1
+          fi
+          if [ "$LOCK" != "$VERSION $VERSION" ]; then
+            echo "::error file=package-lock.json::package-lock.json is not at version $VERSION; \`npm version $VERSION --no-git-tag-version\` updates it together with package.json."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # 2.1.0-beta.1 and the like become a pre-release, never the latest release.
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: The tagged commit is on main
+        env:
+          TAG: ${{ github.ref_name }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! git merge-base --is-ancestor HEAD "origin/$MAIN"; then
+            echo "::error::$TAG points at $(git rev-parse --short HEAD), which is not on $MAIN. If it is on your local $MAIN, push $MAIN and re-run this workflow. Otherwise delete the tag (git push --delete origin $TAG) and tag a commit on $MAIN."
+            exit 1
+          fi
+
+      - name: Both changelogs have a dated section for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          failed=0
+          for file in CHANGELOG.md CHANGELOG.de.md; do
+            HEADING=$(grep -m 1 -E "^## ${VERSION//./\\.}( |$)" "$file" || true)
+            if [ -z "$HEADING" ]; then
+              echo "::error file=$file::$file has no \"## $VERSION – <date>\" section."
+              failed=1
+            elif [[ ! "$HEADING" =~ ^"## $VERSION "(–|-)" "[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$ ]]; then
+              echo "::error file=$file::The heading \"$HEADING\" in $file needs the release date, like \"## $VERSION – $(date -u +%F)\"."
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  ci:
+    name: CI
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and check the tarball
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      ARTIFACT: build/artifacts/dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The commit being built
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the tarball (make appstore)
+        run: |
+          command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+          command -v rsync || { sudo apt-get update -q && sudo apt-get install -y -q rsync; }
+          make appstore
+
+      - name: The tarball holds the app, and only the app
+        run: |
+          tar -tzf "$ARTIFACT" > "$RUNNER_TEMP/contents.txt"
+          if grep -v '^dashboard_announcements/' "$RUNNER_TEMP/contents.txt"; then
+            echo "::error::Everything must be inside dashboard_announcements/ (the app id), see the paths above."
+            exit 1
+          fi
+          for file in appinfo/info.xml lib/AppInfo/Application.php templates/admin.php \
+            js/dashboard_announcements-banner.mjs js/dashboard_announcements-admin.mjs \
+            css/dashboard_announcements-banner.css css/dashboard_announcements-admin.css \
+            l10n/de.js l10n/de_DE.js CHANGELOG.md; do
+            grep -qxF "dashboard_announcements/$file" "$RUNNER_TEMP/contents.txt" \
+              || { echo "::error::$file is missing from the tarball"; exit 1; }
+          done
+          if grep -E '^dashboard_announcements/(node_modules|vendor|src|tests|playwright|\.git|\.github)/' "$RUNNER_TEMP/contents.txt"; then
+            echo "::error::Development files ended up in the tarball, see the paths above (.nextcloudignore)."
+            exit 1
+          fi
+          tar -xzOf "$ARTIFACT" dashboard_announcements/appinfo/info.xml | grep -F "<version>$VERSION</version>" > /dev/null \
+            || { echo "::error::The tarball's appinfo/info.xml is not version $VERSION"; exit 1; }
+          echo "$(grep -c . "$RUNNER_TEMP/contents.txt") entries, $(du -h "$ARTIFACT" | cut -f1)"
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "$ARTIFACT" "$RUNNER_TEMP/release/"
+          # The version's section, without its heading, up to the next version. Lines
+          # wrapped in the file are joined: GitHub shows every line break in release
+          # notes, so a wrapped list item would break off mid-sentence.
+          awk -v version="$VERSION" '
+            function flush() { if (text != "") print text; text = "" }
+            /^## / { if (found) exit; if ($2 == version) { found = 1; next } }
+            !found { next }
+            /^[[:space:]]*$/ { flush(); print ""; next }
+            /^(#|[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]])/ { flush(); text = $0; next }
+            text != "" { sub(/^[[:space:]]+/, ""); text = text " " $0; next }
+            { text = $0 }
+            END { flush() }
+          ' CHANGELOG.md | cat -s | sed '/[^[:space:]]/,$!d' > "$RUNNER_TEMP/release/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release/notes.md"; then
+            echo "::error file=CHANGELOG.md::The $VERSION section of CHANGELOG.md is empty."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/release/notes.md"
+
+      - name: Keep the tarball and the notes for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          # A re-run of this job replaces the artifact of the earlier attempt.
+          overwrite: true
+
+  publish:
+    name: Attach the tarball to the GitHub release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Create the GitHub release and upload the tarball to it.
+      contents: write
+      # Download the build job's artifact.
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.check.outputs.version }}
+      NAME: dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+    steps:
+      # No checkout and no npm here: the only job with write access runs nothing from
+      # the repository or its dependencies.
+      - name: The tag still points at the commit that was built
+        env:
+          BUILT: ${{ needs.build.outputs.commit }}
+        run: |
+          TAGGED=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha) || TAGGED=
+          if [ -z "$BUILT" ] || [ "$TAGGED" != "$BUILT" ]; then
+            echo "::error::$TAG now points at ${TAGGED:-nothing (the tag is gone)}, but this run built ${BUILT:-an unknown commit}. The tag was moved or deleted after the run started; the run for the tag as it is now publishes it."
+            exit 1
+          fi
+
+      - name: Download the tarball and the notes
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh run download "$RUN_ID" --name release --dir "$RUNNER_TEMP/release"
+          ls -l "$RUNNER_TEMP/release"
+          test -s "$RUNNER_TEMP/release/$NAME"
+          sha256sum "$RUNNER_TEMP/release/$NAME"
+
+      - name: Create the GitHub release, or attach the tarball to the existing one
+        env:
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          cd "$RUNNER_TEMP/release"
+          if ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name'); then
+            # Made by hand, or by an earlier run: keep its text, draft and pre-release
+            # state, and never replace a tarball that is already attached.
+            if grep -xF "$NAME" <<< "$ASSETS" > /dev/null; then
+              echo "::warning::The $TAG release already has $NAME attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
+            else
+              gh release upload "$TAG" "$NAME"
+            fi
+          else
+            gh release create "$TAG" "$NAME" \
+              --verify-tag \
+              --title "Dashboard Announcements $VERSION" \
+              --notes-file notes.md \
+              --prerelease="$PRERELEASE"
+          fi
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets \
+            --jq '"\(.url)\ndraft: \(.isDraft), pre-release: \(.isPrerelease)\n" + ([.assets[] | "\(.name)  \(.size) bytes"] | join("\n"))'
