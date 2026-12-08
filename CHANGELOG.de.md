@@ -11,7 +11,7 @@ Alle wichtigen Änderungen an der App „Dashboard-Ankündigungen“. Das Format
 geschrieben, wie der Nextcloud App Store sie einliest (`## 1.1.0 – 2026-12-01`). Die
 englische Fassung steht in [CHANGELOG.md](CHANGELOG.md).
 
-## 2.0.0 – Unveröffentlicht
+## 2.0.0 – 2026-12-08
 
 ### Geändert
 - Umbenannt von „Announcement Banner“ (deutsch „Ankündigungsbanner“, App-ID
