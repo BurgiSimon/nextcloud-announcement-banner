@@ -75,10 +75,12 @@ class AnnouncementService {
 	}
 
 	/**
+	 * @param bool $everywhereOnly only those shown on every page, for pages other than
+	 *                             the Dashboard
 	 * @return Announcement[] what the banner shows to this user right now
 	 */
-	public function findActiveForUser(string $userId): array {
-		return $this->mapper->findActiveForUser($userId, $this->timeFactory->getTime());
+	public function findActiveForUser(string $userId, bool $everywhereOnly = false): array {
+		return $this->mapper->findActiveForUser($userId, $this->timeFactory->getTime(), everywhereOnly: $everywhereOnly);
 	}
 
 	/**
@@ -92,10 +94,11 @@ class AnnouncementService {
 		?int $startsAt = null,
 		?int $endsAt = null,
 		bool $dismissible = true,
+		bool $showEverywhere = false,
 		?string $createdBy = null,
 	): Announcement {
 		$announcement = new Announcement();
-		$this->apply($announcement, $title, $message, $level, $linkUrl, $startsAt, $endsAt, $dismissible);
+		$this->apply($announcement, $title, $message, $level, $linkUrl, $startsAt, $endsAt, $dismissible, $showEverywhere);
 		$now = $this->timeFactory->getTime();
 		$announcement->setCreatedBy($createdBy);
 		$announcement->setCreatedAt($now);
@@ -119,9 +122,10 @@ class AnnouncementService {
 		?int $startsAt = null,
 		?int $endsAt = null,
 		bool $dismissible = true,
+		bool $showEverywhere = false,
 	): Announcement {
 		$announcement = $this->get($id);
-		$this->apply($announcement, $title, $message, $level, $linkUrl, $startsAt, $endsAt, $dismissible);
+		$this->apply($announcement, $title, $message, $level, $linkUrl, $startsAt, $endsAt, $dismissible, $showEverywhere);
 		$announcement->setUpdatedAt($this->timeFactory->getTime());
 		return $this->mapper->update($announcement);
 	}
@@ -180,6 +184,7 @@ class AnnouncementService {
 		?int $startsAt,
 		?int $endsAt,
 		bool $dismissible,
+		bool $showEverywhere,
 	): void {
 		$title = trim($title);
 		if ($title === '') {
@@ -217,6 +222,7 @@ class AnnouncementService {
 		$announcement->setStartsAt($startsAt);
 		$announcement->setEndsAt($endsAt);
 		$announcement->setDismissible($dismissible);
+		$announcement->setShowEverywhere($showEverywhere);
 	}
 
 	/**

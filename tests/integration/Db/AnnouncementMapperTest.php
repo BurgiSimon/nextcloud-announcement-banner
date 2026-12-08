@@ -54,13 +54,14 @@ class AnnouncementMapperTest extends TestCase {
 		parent::tearDown();
 	}
 
-	private function insert(string $title, ?int $startsAt = null, ?int $endsAt = null, ?bool $dismissible = true): Announcement {
+	private function insert(string $title, ?int $startsAt = null, ?int $endsAt = null, ?bool $dismissible = true, ?bool $showEverywhere = false): Announcement {
 		$a = new Announcement();
 		$a->setTitle($title);
 		$a->setLevel('warning');
 		$a->setStartsAt($startsAt);
 		$a->setEndsAt($endsAt);
 		$a->setDismissible($dismissible);
+		$a->setShowEverywhere($showEverywhere);
 		$a->setCreatedAt(self::NOW);
 		$a->setUpdatedAt(self::NOW);
 		return $this->created[] = $this->mapper->insert($a);
@@ -85,6 +86,7 @@ class AnnouncementMapperTest extends TestCase {
 		$this->assertSame(self::NOW, $found->getStartsAt());
 		$this->assertSame(self::NOW + 10, $found->getEndsAt());
 		$this->assertFalse($found->getDismissible());
+		$this->assertFalse($found->isShownEverywhere());
 		$this->assertNull($found->getMessage());
 		$this->assertSame('warning', $found->getLevel());
 	}
@@ -110,6 +112,27 @@ class AnnouncementMapperTest extends TestCase {
 		// Another user still sees the dismissed one.
 		$this->assertContains("$u dismissed", $this->titles($this->mapper->findActiveForUser($u . '-other', self::NOW, 100)));
 		$this->assertSame(1, $this->dismissals->countPerAnnouncement()[$dismissed->getId()] ?? 0);
+	}
+
+	public function testOtherPagesGetOnlyWhatIsShownEverywhere(): void {
+		$u = $this->user;
+		$this->insert("$u dashboard only");
+		// A null column counts as false, like the column default.
+		$this->insert("$u dashboard only, null", null, null, true, null);
+		$this->insert("$u everywhere", null, null, true, true);
+		$this->insert("$u everywhere, not yet", self::NOW + 1, null, true, true);
+		$dismissed = $this->insert("$u everywhere, dismissed", null, null, true, true);
+		$this->dismissals->dismiss($dismissed->getId(), $u, self::NOW);
+
+		$this->assertTrue($this->mapper->find($dismissed->getId())->isShownEverywhere());
+		$this->assertSame(
+			["$u everywhere"],
+			$this->titles($this->mapper->findActiveForUser($u, self::NOW, 100, everywhereOnly: true)),
+		);
+		$this->assertEqualsCanonicalizing(
+			["$u dashboard only", "$u dashboard only, null", "$u everywhere"],
+			$this->titles($this->mapper->findActiveForUser($u, self::NOW, 100)),
+		);
 	}
 
 	public function testDeletingDismissalsByUserAndByAnnouncement(): void {

@@ -45,7 +45,7 @@ class AnnouncementServiceTest extends TestCase {
 			->method('insert')
 			->willReturnArgument(0);
 
-		$a = $this->service->create('  Updated  ', "Line one\r\nLine two\n", 'success', ' https://example.com/notes ', null, self::NOW + 60, false, 'admin');
+		$a = $this->service->create('  Updated  ', "Line one\r\nLine two\n", 'success', ' https://example.com/notes ', null, self::NOW + 60, false, true, 'admin');
 
 		$this->assertSame('Updated', $a->getTitle());
 		$this->assertSame("Line one\nLine two", $a->getMessage());
@@ -54,6 +54,7 @@ class AnnouncementServiceTest extends TestCase {
 		$this->assertNull($a->getStartsAt());
 		$this->assertSame(self::NOW + 60, $a->getEndsAt());
 		$this->assertFalse($a->getDismissible());
+		$this->assertTrue($a->getShowEverywhere());
 		$this->assertSame('admin', $a->getCreatedBy());
 		$this->assertSame(self::NOW, $a->getCreatedAt());
 		$this->assertSame(self::NOW, $a->getUpdatedAt());
@@ -67,6 +68,8 @@ class AnnouncementServiceTest extends TestCase {
 		$this->assertNull($a->getMessage());
 		$this->assertNull($a->getLinkUrl());
 		$this->assertTrue($a->getDismissible());
+		// Only the Dashboard unless asked for.
+		$this->assertFalse($a->getShowEverywhere());
 	}
 
 	/**
@@ -123,6 +126,7 @@ class AnnouncementServiceTest extends TestCase {
 	public function testUpdateKeepsCreationData(): void {
 		$existing = new Announcement();
 		$existing->setTitle('Old');
+		$existing->setShowEverywhere(true);
 		$existing->setCreatedBy('admin');
 		$existing->setCreatedAt(100);
 		$existing->setUpdatedAt(100);
@@ -133,9 +137,22 @@ class AnnouncementServiceTest extends TestCase {
 
 		$this->assertSame('New', $a->getTitle());
 		$this->assertSame('error', $a->getLevel());
+		$this->assertFalse($a->getShowEverywhere());
 		$this->assertSame('admin', $a->getCreatedBy());
 		$this->assertSame(100, $a->getCreatedAt());
 		$this->assertSame(self::NOW, $a->getUpdatedAt());
+	}
+
+	public function testFindActiveForUserPassesTheTimeAndThePageKind(): void {
+		$this->mapper->expects($this->exactly(2))
+			->method('findActiveForUser')
+			->willReturnCallback(function (string $userId, int $now, int $limit = 10, bool $everywhereOnly = false): array {
+				$this->assertSame(['alice', self::NOW], [$userId, $now]);
+				return $everywhereOnly ? ['everywhere'] : ['all'];
+			});
+
+		$this->assertSame(['all'], $this->service->findActiveForUser('alice'));
+		$this->assertSame(['everywhere'], $this->service->findActiveForUser('alice', true));
 	}
 
 	public function testUpdateOfAMissingAnnouncementIsNotFound(): void {

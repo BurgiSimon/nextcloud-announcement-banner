@@ -35,7 +35,7 @@ class CreateTest extends TestCase {
 		$created->setId(12);
 		$service->expects($this->once())
 			->method('create')
-			->with('Updated', 'Details', 'success', 'https://example.com', null, 1795773600, false)
+			->with('Updated', 'Details', 'success', 'https://example.com', null, 1795773600, false, true)
 			->willReturn($created);
 
 		$tester = new CommandTester(new Create($service));
@@ -46,9 +46,22 @@ class CreateTest extends TestCase {
 			'--link' => 'https://example.com',
 			'--ends' => '2026-11-27 10:00 UTC',
 			'--not-dismissible' => true,
+			'--everywhere' => true,
 		]);
 
 		$this->assertSame(0, $exit);
 		$this->assertStringContainsString('Created announcement 12', $tester->getDisplay());
+	}
+
+	public function testByDefaultTheBannerIsDismissibleAndOnlyOnTheDashboard(): void {
+		$service = $this->createMock(AnnouncementService::class);
+		$created = new Announcement();
+		$created->setId(13);
+		$service->expects($this->once())
+			->method('create')
+			->with('Hello', '', 'info', '', null, null, true, false)
+			->willReturn($created);
+
+		$this->assertSame(0, (new CommandTester(new Create($service)))->execute(['title' => 'Hello']));
 	}
 }

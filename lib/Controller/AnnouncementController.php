@@ -54,11 +54,12 @@ class AnnouncementController extends Controller {
 		?int $startsAt = null,
 		?int $endsAt = null,
 		bool $dismissible = true,
+		bool $showEverywhere = false,
 	): JSONResponse {
 		try {
 			$announcement = $this->service->create(
 				(string)$title, (string)$message, (string)$level, (string)$linkUrl,
-				$startsAt, $endsAt, $dismissible, $this->userId,
+				$startsAt, $endsAt, $dismissible, $showEverywhere, $this->userId,
 			);
 		} catch (ValidationException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
@@ -77,11 +78,12 @@ class AnnouncementController extends Controller {
 		?int $startsAt = null,
 		?int $endsAt = null,
 		bool $dismissible = true,
+		bool $showEverywhere = false,
 	): JSONResponse {
 		try {
 			$announcement = $this->service->update(
 				$id, (string)$title, (string)$message, (string)$level, (string)$linkUrl,
-				$startsAt, $endsAt, $dismissible,
+				$startsAt, $endsAt, $dismissible, $showEverywhere,
 			);
 		} catch (NotFoundException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_NOT_FOUND);

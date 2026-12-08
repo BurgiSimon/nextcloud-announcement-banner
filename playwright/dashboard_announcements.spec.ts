@@ -37,6 +37,7 @@ type Announcement = {
 	startsAt?: number | null
 	endsAt?: number | null
 	dismissible?: boolean
+	showEverywhere?: boolean
 }
 
 async function login(page: Page, user: string, password: string): Promise<void> {
@@ -144,6 +145,7 @@ test('an admin publishes an announcement through the form', async ({ adminPage: 
 	// NcCheckboxRadioSwitch hides the real <input>: click the visible label text.
 	await form.getByText('Warning', { exact: true }).click()
 	await form.getByLabel('Link (optional)').fill('https://nextcloud.com/changelog/')
+	await form.getByText('Show on every page', { exact: true }).click()
 
 	// The live preview is the same markup the Dashboard gets.
 	const preview = form.getByRole('region', { name: 'Preview' })
@@ -162,6 +164,7 @@ test('an admin publishes an announcement through the form', async ({ adminPage: 
 	await expect(item).toBeVisible()
 	await expect(item).toContainText('Active')
 	await expect(item).toContainText('Warning')
+	await expect(item).toContainText('On every page')
 	await expect(item).toContainText('Dismissed by 0 users')
 })
 
@@ -226,6 +229,83 @@ test('a non-dismissible banner has no close button and refuses dismissal', async
 
 	const attempt = await call(page, 'POST', `/apps/dashboard_announcements/api/banner/${id}/dismiss`)
 	expect(attempt.status).toBe(400)
+})
+
+/**
+ * Where the banner is on a page other than the Dashboard, and where the app's content
+ * box is. Depending on the app that box is #content-vue, #content, or #content-vue
+ * inside a full-window #content (the settings).
+ */
+async function pageLayout(page: Page) {
+	return page.evaluate(() => {
+		const header = document.getElementById('header')!.getBoundingClientRect()
+		const banner = document.querySelector('.dashboard-announcements')?.getBoundingClientRect()
+		const box = (document.getElementById('content-vue') ?? document.getElementById('content'))!
+		const content = box.getBoundingClientRect()
+		// What is drawn just below the banner, in the middle: the app, not the banner.
+		const below = document.elementFromPoint(content.left + content.width / 2, content.top + 4)
+		return {
+			headerBottom: Math.round(header.bottom),
+			banner: banner ? { top: Math.round(banner.top), bottom: Math.round(banner.bottom) } : null,
+			content: { top: Math.round(content.top), bottom: Math.round(content.bottom) },
+			appBelowBanner: !!below && box.contains(below),
+			windowHeight: window.innerHeight,
+			pageScrolls: document.documentElement.scrollHeight > window.innerHeight,
+		}
+	})
+}
+
+test('an announcement shown on every page sits between the header and other apps, covering nothing', async ({ publish, userPage: page }) => {
+	const everywhere = await publish({ title: unique('Maintenance on Saturday'), level: 'warning', showEverywhere: true })
+	const dashboardOnly = await publish({ title: unique('Only on the Dashboard') })
+
+	for (const path of ['apps/files/', 'settings/user']) {
+		await page.goto(path)
+		const region = page.getByRole('region', { name: 'Announcements' })
+		await expect(region.getByRole('heading', { name: everywhere.title })).toBeVisible()
+		await expect(page.getByRole('heading', { name: dashboardOnly.title })).toHaveCount(0)
+		// Styled: an unstyled icon would span the whole banner.
+		expect((await region.locator('.dashboard-announcements__icon').first().boundingBox())?.width).toBeLessThanOrEqual(32)
+
+		// The app's box moved down below the banner and got shorter by as much: nothing
+		// is hidden behind the banner and the page still fits the window.
+		await expect.poll(async () => (await pageLayout(page)).appBelowBanner, { message: path }).toBe(true)
+		const layout = await pageLayout(page)
+		expect(layout.banner?.top, path).toBe(layout.headerBottom)
+		expect(layout.content.top, path).toBeGreaterThanOrEqual(layout.banner!.bottom)
+		expect(layout.content.bottom, path).toBeLessThanOrEqual(layout.windowHeight)
+		expect(layout.pageScrolls, path).toBe(false)
+	}
+
+	// The Dashboard shows it once, in its usual place, next to the Dashboard-only one.
+	await page.goto('apps/dashboard/')
+	const region = page.getByRole('region', { name: 'Announcements' })
+	await expect(region.getByRole('heading', { name: everywhere.title })).toHaveCount(1)
+	await expect(region.getByRole('heading', { name: dashboardOnly.title })).toBeVisible()
+	await expect(region).toHaveCount(1)
+	expect(await region.evaluate((el) => el.parentElement?.id)).toBe('app-dashboard')
+})
+
+test('closing a banner on another page closes it everywhere and gives the space back', async ({ publish, userPage: page }) => {
+	const { title } = await publish({ title: unique('Close me in Files'), showEverywhere: true })
+
+	await page.goto('apps/files/')
+	const heading = page.getByRole('region', { name: 'Announcements' }).getByRole('heading', { name: title })
+	await expect(heading).toBeVisible()
+	await page.getByRole('button', { name: `Dismiss announcement "${title}"` }).click()
+	await expect(heading).toHaveCount(0)
+	// Other banners may be left on a shared instance; then the box starts below them.
+	await expect.poll(async () => {
+		const layout = await pageLayout(page)
+		return layout.content.top === (layout.banner?.bottom ?? layout.headerBottom)
+	}).toBe(true)
+
+	await page.goto('apps/dashboard/')
+	await expect(page.locator('#app-dashboard')).toBeVisible()
+	await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
+	await page.goto('settings/user')
+	await expect(page.locator('#content-vue, #content').first()).toBeVisible()
+	await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
 })
 
 test('scheduled and expired announcements stay off the Dashboard', async ({ publish, adminPage, userPage: page }) => {
@@ -293,7 +373,7 @@ test('a regular user cannot manage announcements', async ({ userPage: page }) =>
 })
 
 test('the app produces no errors of its own', async ({ publish, adminPage, userPage }) => {
-	await publish({ title: unique('No errors'), linkUrl: '/index.php/apps/files/' })
+	await publish({ title: unique('No errors'), linkUrl: '/index.php/apps/files/', showEverywhere: true })
 	const errors: string[] = []
 	for (const page of [userPage, adminPage]) {
 		page.on('pageerror', (error) => errors.push(`uncaught: ${error.message}`))
@@ -306,6 +386,8 @@ test('the app produces no errors of its own', async ({ publish, adminPage, userP
 	}
 
 	await userPage.goto('apps/dashboard/')
+	await expect(userPage.getByRole('region', { name: 'Announcements' })).toBeVisible()
+	await userPage.goto('apps/files/')
 	await expect(userPage.getByRole('region', { name: 'Announcements' })).toBeVisible()
 	await adminPage.goto('settings/admin/dashboard_announcements')
 	await expect(adminPage.getByRole('form', { name: 'New announcement' })).toBeVisible()

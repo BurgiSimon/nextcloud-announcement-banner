@@ -129,14 +129,17 @@ function renderItem(announcement, options, onEmpty) {
  * @param {Function} options.dismissLabel (title) => accessible name of the close button
  * @param {Function} options.onDismiss async (id) => boolean, true once dismissed
  * @param {object} [options.levelLabels] level => spoken type, e.g. {warning: 'Warning'}
+ * @param {Function} [options.onEmpty] called once the last item was dismissed and the
+ *                                     region removed
  * @return {HTMLElement} the region, not yet attached to the page
  */
 export function renderBanner(announcements, options) {
 	const region = element('section', 'dashboard-announcements')
 	region.setAttribute('aria-label', options.regionLabel)
 	const onEmpty = () => {
-		if (!region.querySelector('.dashboard-announcements__item')) {
+		if (region.isConnected && !region.querySelector('.dashboard-announcements__item')) {
 			region.remove()
+			options.onEmpty?.()
 		}
 	}
 	for (const announcement of announcements) {

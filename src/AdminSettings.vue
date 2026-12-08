@@ -85,6 +85,12 @@
 				{{ t(APP_ID, 'Users can dismiss this banner') }}
 			</NcCheckboxRadioSwitch>
 
+			<NcCheckboxRadioSwitch v-model="form.showEverywhere"
+				type="switch"
+				:description="t(APP_ID, 'Also above Files, the settings and every other app, not only on the Dashboard')">
+				{{ t(APP_ID, 'Show on every page') }}
+			</NcCheckboxRadioSwitch>
+
 			<div class="announcement-form__preview">
 				<p class="announcement-form__label">
 					{{ t(APP_ID, 'Preview') }}
@@ -128,6 +134,9 @@
 							{{ statusLabel(announcement.status) }}
 						</span>
 						<span class="announcement-list__badge">{{ levels[announcement.level] ?? announcement.level }}</span>
+						<span v-if="announcement.showEverywhere" class="announcement-list__badge">
+							{{ t(APP_ID, 'On every page') }}
+						</span>
 					</div>
 					<p v-if="announcement.message" class="announcement-list__message">
 						{{ announcement.message }}
@@ -205,6 +214,7 @@ const emptyForm = () => ({
 	startsAt: null,
 	endsAt: null,
 	dismissible: true,
+	showEverywhere: false,
 })
 const form = reactive(emptyForm())
 const editingId = ref(null)
@@ -263,6 +273,7 @@ async function edit(announcement) {
 		startsAt: toDate(announcement.startsAt),
 		endsAt: toDate(announcement.endsAt),
 		dismissible: announcement.dismissible,
+		showEverywhere: announcement.showEverywhere,
 	})
 	editingId.value = announcement.id
 	error.value = ''
@@ -284,6 +295,7 @@ async function submit() {
 		startsAt: toTimestamp(form.startsAt),
 		endsAt: toTimestamp(form.endsAt),
 		dismissible: form.dismissible,
+		showEverywhere: form.showEverywhere,
 	}
 	try {
 		if (editingId.value === null) {

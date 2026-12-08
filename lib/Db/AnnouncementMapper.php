@@ -56,9 +56,10 @@ class AnnouncementMapper extends QBMapper {
 	 * The announcements a user should see right now: inside their schedule and not
 	 * dismissed by this user. Newest first.
 	 *
+	 * @param bool $everywhereOnly only those shown on every page, not only on the Dashboard
 	 * @return Announcement[]
 	 */
-	public function findActiveForUser(string $userId, int $now, int $limit = 10): array {
+	public function findActiveForUser(string $userId, int $now, int $limit = 10, bool $everywhereOnly = false): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('a.*')
 			->from($this->getTableName(), 'a')
@@ -79,6 +80,9 @@ class AnnouncementMapper extends QBMapper {
 			->orderBy('a.created_at', 'DESC')
 			->addOrderBy('a.id', 'DESC')
 			->setMaxResults($limit);
+		if ($everywhereOnly) {
+			$qb->andWhere($qb->expr()->eq('a.show_everywhere', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL)));
+		}
 		return $this->findEntities($qb);
 	}
 }

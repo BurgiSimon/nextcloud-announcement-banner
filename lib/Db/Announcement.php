@@ -33,6 +33,8 @@ use OCP\DB\Types;
  * @method void setEndsAt(?int $endsAt)
  * @method bool|null getDismissible()
  * @method void setDismissible(?bool $dismissible)
+ * @method bool|null getShowEverywhere()
+ * @method void setShowEverywhere(?bool $showEverywhere)
  * @method string|null getCreatedBy()
  * @method void setCreatedBy(?string $createdBy)
  * @method int getCreatedAt()
@@ -48,6 +50,7 @@ class Announcement extends Entity implements \JsonSerializable {
 	protected ?int $startsAt = null;
 	protected ?int $endsAt = null;
 	protected ?bool $dismissible = true;
+	protected ?bool $showEverywhere = false;
 	protected ?string $createdBy = null;
 	protected int $createdAt = 0;
 	protected int $updatedAt = 0;
@@ -60,6 +63,7 @@ class Announcement extends Entity implements \JsonSerializable {
 		$this->addType('startsAt', Types::BIGINT);
 		$this->addType('endsAt', Types::BIGINT);
 		$this->addType('dismissible', Types::BOOLEAN);
+		$this->addType('showEverywhere', Types::BOOLEAN);
 		$this->addType('createdBy', Types::STRING);
 		$this->addType('createdAt', Types::BIGINT);
 		$this->addType('updatedAt', Types::BIGINT);
@@ -68,6 +72,14 @@ class Announcement extends Entity implements \JsonSerializable {
 	public function isDismissibleByUsers(): bool {
 		// A null from the database means the column default (true) was never written.
 		return $this->getDismissible() !== false;
+	}
+
+	/**
+	 * Whether the banner appears on every page, not only on the Dashboard. A null from
+	 * the database means the column default (false).
+	 */
+	public function isShownEverywhere(): bool {
+		return $this->getShowEverywhere() === true;
 	}
 
 	/**
@@ -110,6 +122,7 @@ class Announcement extends Entity implements \JsonSerializable {
 			'startsAt' => $this->getStartsAt(),
 			'endsAt' => $this->getEndsAt(),
 			'dismissible' => $this->isDismissibleByUsers(),
+			'showEverywhere' => $this->isShownEverywhere(),
 			'createdBy' => $this->getCreatedBy(),
 			'createdAt' => $this->getCreatedAt(),
 			'updatedAt' => $this->getUpdatedAt(),

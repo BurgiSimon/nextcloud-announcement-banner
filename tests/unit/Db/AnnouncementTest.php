@@ -30,6 +30,7 @@ class AnnouncementTest extends TestCase {
 			'dismissible' => true,
 		], $a->toBanner());
 		$this->assertSame('admin', $a->jsonSerialize()['createdBy']);
+		$this->assertFalse($a->jsonSerialize()['showEverywhere']);
 	}
 
 	public function testANullDismissibleColumnMeansDismissible(): void {
@@ -38,6 +39,16 @@ class AnnouncementTest extends TestCase {
 		$this->assertTrue($a->isDismissibleByUsers());
 		$a->setDismissible(false);
 		$this->assertFalse($a->isDismissibleByUsers());
+	}
+
+	public function testANullShowEverywhereColumnMeansTheDashboardOnly(): void {
+		$a = new Announcement();
+		$this->assertFalse($a->isShownEverywhere());
+		$a->setShowEverywhere(null);
+		$this->assertFalse($a->isShownEverywhere());
+		$a->setShowEverywhere(true);
+		$this->assertTrue($a->isShownEverywhere());
+		$this->assertTrue($a->jsonSerialize()['showEverywhere']);
 	}
 
 	public function testTheScheduleBoundsAreStartInclusiveEndExclusive(): void {

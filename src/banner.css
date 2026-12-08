@@ -6,6 +6,9 @@
  * image, so each item is drawn like a Dashboard panel (blurred main background, large
  * radius) with the type's colour as an accent. Only server theme variables are used,
  * which makes it follow light, dark and high-contrast themes on its own.
+ *
+ * On every other page (announcements shown everywhere) it sits between the header and
+ * the app's content box: see "Every page other than the Dashboard" below.
  */
 
 .dashboard-announcements {
@@ -150,6 +153,50 @@
 	width: 20px;
 	height: 20px;
 	fill: currentColor;
+}
+
+/*
+ * Every page other than the Dashboard: a strip between the header and the app's content
+ * box, as wide as that box. banner.js puts the class below on <body> and keeps
+ * --dashboard-announcements-height at the strip's height, gap to the box included.
+ *
+ * Nextcloud places the content box below the header with margin-top: --header-height
+ * and sizes it with height: --body-height. Depending on the app that box is #content,
+ * #content-vue, or the inner one of the two; redefining both variables for everything
+ * inside them moves whichever it is down by the banner's height and shortens it by as
+ * much, so the banner covers nothing and the page still fits the window. Anything an app
+ * positions below the header with these variables follows. The header itself, and
+ * everything outside the content box, keeps the original values.
+ */
+body.dashboard-announcements-shown {
+	/* Evaluated here, on <body>: the values before the banner. */
+	--dashboard-announcements-header-height: var(--header-height, 50px);
+	--dashboard-announcements-body-height: var(--body-height, calc(100% - var(--header-height, 50px)));
+}
+
+body.dashboard-announcements-shown > #content,
+body.dashboard-announcements-shown > #content-vue {
+	--header-height: calc(var(--dashboard-announcements-header-height) + var(--dashboard-announcements-height, 0px));
+	--body-height: calc(var(--dashboard-announcements-body-height) - var(--dashboard-announcements-height, 0px));
+}
+
+.dashboard-announcements.dashboard-announcements--page {
+	position: fixed;
+	/* Over the page background, under the header (2000) and its menus. */
+	z-index: 1000;
+	top: var(--header-height, 50px);
+	inset-inline: var(--body-container-margin, 8px);
+	width: auto;
+	max-width: none;
+	/* A safety net for many long announcements: the app keeps most of the window. */
+	max-height: 40vh;
+	overflow-y: auto;
+	margin: 0;
+	padding: 0 0 var(--body-container-margin, 8px);
+}
+
+.dashboard-announcements--page .dashboard-announcements__item {
+	padding-block: calc(var(--default-grid-baseline, 4px) * 2);
 }
 
 @media (prefers-reduced-motion: reduce) {
