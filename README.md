@@ -156,34 +156,56 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
 
 ## Release
 
-1. Bump `<version>` in `appinfo/info.xml` and `version` in `package.json` (both the same),
-   and give the version's heading in `CHANGELOG.md` and `CHANGELOG.de.md` its date
+1. Set the new version in `appinfo/info.xml` (`<version>`), and in `package.json` and
+   `package-lock.json` with `npm version 2.0.0 --no-git-tag-version`. Give the version's
+   heading in both `CHANGELOG.md` and `CHANGELOG.de.md` its date
    (`## 2.0.0 – 2026-12-10`). The version bump is what makes existing installations run
    new migrations on upgrade, so bump it for every release.
-2. Commit that on `main`, then tag the commit and push the tag:
+2. Commit that on `main` and push `main`, then tag the commit and push the tag:
 
    ```bash
+   git push origin main
    git tag v2.0.0
    git push origin v2.0.0
    ```
 
 3. [`.github/workflows/release.yml`](.github/workflows/release.yml) takes over. It checks
-   that the tag, `info.xml`, `package.json` and the changelog agree, runs the whole CI on
-   the tagged commit, builds the tarball with `make appstore`, checks what is in it, and
-   creates the GitHub release: titled "Dashboard Announcements 2.0.0", with the
-   version's `CHANGELOG.md` section as its notes and
-   `dashboard_announcements-2.0.0.tar.gz` attached. If a release for the tag already
-   exists (a draft you wrote, say), it only attaches the tarball. A tag like
-   `v2.1.0-beta.1` becomes a pre-release. If the run fails, nothing is published; fix
-   the cause and re-run it from the Actions tab (or, if the tagged commit itself was
-   wrong, delete the tag, fix, and tag again).
+   that the tag, `info.xml`, `package.json` and `package-lock.json` name the same
+   version, that the tagged commit is on `main`, and that both changelogs have a dated
+   section for it. Then it runs the whole CI on the tagged commit, builds the tarball
+   with `make appstore`, checks what is in it, and creates the GitHub release: titled
+   "Dashboard Announcements 2.0.0", with the version's `CHANGELOG.md` section as its
+   notes and `dashboard_announcements-2.0.0.tar.gz` attached. A tag like
+   `v2.1.0-beta.1` becomes a pre-release.
+
+If a run fails, nothing is published: fix the cause and re-run it from the Actions tab,
+or, if the tagged commit itself was wrong, delete the tag
+(`git push --delete origin v2.0.0`), fix, and tag again. The run also stops before
+publishing if the tag was moved or deleted while it ran; the run for the tag as it is
+now publishes it.
+
+If a release for the tag already exists (a draft you wrote, say), the workflow only
+attaches the tarball to it and leaves the rest as it is: a draft stays a draft until you
+publish it, and the pre-release setting is yours. A tarball already attached to the
+release is never replaced, because every build differs byte for byte and the attached
+one may be the one signed for the app store. To have a re-run attach a new build,
+delete the tarball from the release first.
 
 Publishing to the Nextcloud app store is not automated, because it needs the app's
-signing key. To build the tarball yourself:
+signing key. Sign the tarball attached to the GitHub release, not one built locally
+(its bytes differ), and register that release in the app store with the tarball's
+download link and the signature:
+
+```bash
+curl -fLO https://github.com/BurgiSimon/nextcloud-announcement-banner/releases/download/v2.0.0/dashboard_announcements-2.0.0.tar.gz
+openssl dgst -sha512 -sign ~/.nextcloud/certificates/dashboard_announcements.key dashboard_announcements-2.0.0.tar.gz | openssl base64
+```
+
+To build the tarball yourself, for a test installation:
 
 ```bash
 make appstore     # schema-checks appinfo/info.xml, builds, writes build/artifacts/dashboard_announcements-<version>.tar.gz
-make package      # the same tarball without the schema check, for test installs
+make package      # the same tarball without the schema check
 ```
 
 ## License
