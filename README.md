@@ -147,7 +147,7 @@ any language misses a string.
 
 ## Continuous integration
 
-Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+Every pull request, every push to `main` and every release tag runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 the frontend build, the translation check, the `info.xml` schema check, PHP unit tests,
 Psalm and code style, and then, against real Nextcloud 34 (PHP 8.2) and 35 (PHP 8.4)
 installations, the database tests and the Playwright browser suite. Dependabot
@@ -156,13 +156,35 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
 
 ## Release
 
+1. Bump `<version>` in `appinfo/info.xml` and `version` in `package.json` (both the same),
+   and give the version's heading in `CHANGELOG.md` and `CHANGELOG.de.md` its date
+   (`## 2.0.0 – 2026-12-10`). The version bump is what makes existing installations run
+   new migrations on upgrade, so bump it for every release.
+2. Commit that on `main`, then tag the commit and push the tag:
+
+   ```bash
+   git tag v2.0.0
+   git push origin v2.0.0
+   ```
+
+3. [`.github/workflows/release.yml`](.github/workflows/release.yml) takes over. It checks
+   that the tag, `info.xml`, `package.json` and the changelog agree, runs the whole CI on
+   the tagged commit, builds the tarball with `make appstore`, checks what is in it, and
+   creates the GitHub release: titled "Dashboard Announcements 2.0.0", with the
+   version's `CHANGELOG.md` section as its notes and
+   `dashboard_announcements-2.0.0.tar.gz` attached. If a release for the tag already
+   exists (a draft you wrote, say), it only attaches the tarball. A tag like
+   `v2.1.0-beta.1` becomes a pre-release. If the run fails, nothing is published; fix
+   the cause and re-run it from the Actions tab (or, if the tagged commit itself was
+   wrong, delete the tag, fix, and tag again).
+
+Publishing to the Nextcloud app store is not automated, because it needs the app's
+signing key. To build the tarball yourself:
+
 ```bash
 make appstore     # schema-checks appinfo/info.xml, builds, writes build/artifacts/dashboard_announcements-<version>.tar.gz
 make package      # the same tarball without the schema check, for test installs
 ```
-
-Bump `<version>` in `appinfo/info.xml` (and `package.json`) for every release; that is
-what makes existing installations run new migrations on upgrade.
 
 ## License
 

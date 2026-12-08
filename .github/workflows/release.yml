@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Pushing a version tag (git tag v2.0.0 && git push origin v2.0.0) publishes it:
+# - check:   the tag names the version in appinfo/info.xml and package.json, and
+#            CHANGELOG.md has a section for it (those are the release notes)
+# - ci:      the whole of ci.yml on the tagged commit: build, unit tests, Psalm, and
+#            Nextcloud 34 and 35 with the database and browser tests
+# - release: `make appstore` builds dashboard_announcements-<version>.tar.gz, which is
+#            checked and attached to the tag's GitHub release. The release is created
+#            with the changelog section as its notes, or, if one already exists for the
+#            tag (a draft, say), only the tarball is attached to it.
+#
+# Nothing is published unless every step before it passed. Re-running a failed run is
+# safe: an existing release keeps its text and gets the tarball replaced.
+# Publishing to the Nextcloud app store (which needs the signing key) stays manual.
+#
+# Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Tag, version and changelog agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The tag names the version in appinfo/info.xml and package.json
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -n 1)
+          PACKAGE=$(jq -r .version package.json)
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not a version tag like v2.0.0 or v2.1.0-beta.1"
+            exit 1
+          fi
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error file=appinfo/info.xml::The tag is $TAG, but appinfo/info.xml says <version>$VERSION</version>. Bump the version, commit, and tag that commit."
+            exit 1
+          fi
+          if [ "$PACKAGE" != "$VERSION" ]; then
+            echo "::error file=package.json::package.json says version $PACKAGE, appinfo/info.xml says $VERSION."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # 2.1.0-beta.1 and the like become a pre-release, never the latest release.
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: CHANGELOG.md has a section for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          HEADING=$(grep -m 1 -E "^## ${VERSION//./\\.}( |$)" CHANGELOG.md || true)
+          if [ -z "$HEADING" ]; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md has no \"## $VERSION – <date>\" section; it becomes the release notes."
+            exit 1
+          fi
+          if [[ "$HEADING" == *Unreleased* ]]; then
+            echo "::warning file=CHANGELOG.md::The changelog heading still says \"${HEADING#'## '}\": give it the release date."
+          fi
+
+  ci:
+    name: CI
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build the tarball and attach it to the release
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Create the GitHub release and upload the tarball to it.
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      ARTIFACT: build/artifacts/dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the tarball (make appstore)
+        run: |
+          command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+          command -v rsync || { sudo apt-get update -q && sudo apt-get install -y -q rsync; }
+          make appstore
+
+      - name: The tarball holds the app, and only the app
+        run: |
+          tar -tzf "$ARTIFACT" > "$RUNNER_TEMP/contents.txt"
+          if grep -v '^dashboard_announcements/' "$RUNNER_TEMP/contents.txt"; then
+            echo "::error::Everything must be inside dashboard_announcements/ (the app id), see the paths above."
+            exit 1
+          fi
+          for file in appinfo/info.xml lib/AppInfo/Application.php templates/admin.php \
+            js/dashboard_announcements-banner.mjs js/dashboard_announcements-admin.mjs \
+            css/dashboard_announcements-banner.css css/dashboard_announcements-admin.css \
+            l10n/de.js l10n/de_DE.js CHANGELOG.md; do
+            grep -qxF "dashboard_announcements/$file" "$RUNNER_TEMP/contents.txt" \
+              || { echo "::error::$file is missing from the tarball"; exit 1; }
+          done
+          if grep -E '^dashboard_announcements/(node_modules|vendor|src|tests|playwright|\.git|\.github)/' "$RUNNER_TEMP/contents.txt"; then
+            echo "::error::Development files ended up in the tarball, see the paths above (.nextcloudignore)."
+            exit 1
+          fi
+          tar -xzOf "$ARTIFACT" dashboard_announcements/appinfo/info.xml | grep -F "<version>$VERSION</version>" > /dev/null \
+            || { echo "::error::The tarball's appinfo/info.xml is not version $VERSION"; exit 1; }
+          echo "$(grep -c . "$RUNNER_TEMP/contents.txt") entries, $(du -h "$ARTIFACT" | cut -f1)"
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          # The version's section, without its heading, up to the next version.
+          awk -v version="$VERSION" '
+            /^## / { if (found) exit; if ($2 == version) { found = 1; next } }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Create the GitHub release, or attach the tarball to the existing one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" --json tagName > /dev/null 2>&1; then
+            # Made by hand, or by an earlier run: keep its text, replace the tarball.
+            gh release upload "$TAG" "$ARTIFACT" --clobber
+          else
+            gh release create "$TAG" "$ARTIFACT" \
+              --verify-tag \
+              --title "Dashboard Announcements $VERSION" \
+              --notes-file "$RUNNER_TEMP/notes.md" \
+              --prerelease="$PRERELEASE"
+          fi
+          gh release view "$TAG" --json url,assets --jq '"\(.url)\n" + ([.assets[].name] | join("\n"))'
