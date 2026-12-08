@@ -19,6 +19,8 @@ will see it: as a banner at the top of the Dashboard, Nextcloud's home page.
 - Schedule them: a banner can appear from a start date and disappear after an end date.
 - Users close a banner once and it stays closed for them; announcements that must stay
   visible (an upcoming maintenance window, for example) can be made non-dismissible.
+- Show an announcement on every page when it matters: above Files, the settings and every
+  other app, not only on the Dashboard.
 - Hand the management page to a group of non-admins under **Administration privileges**.
 - Automate it from update scripts with `occ dashboard_announcements:create`.]]></description>
 	<description lang="de"><![CDATA[Über Updates, Wartungsfenster und andere Neuigkeiten dort informieren, wo alle sie sehen:
@@ -31,6 +33,8 @@ als Banner oben im Dashboard, der Startseite von Nextcloud.
 - Ein einmal geschlossenes Banner bleibt für die jeweilige Person geschlossen; Ankündigungen, die
   sichtbar bleiben müssen (zum Beispiel ein bevorstehendes Wartungsfenster), lassen sich so einstellen,
   dass sie nicht geschlossen werden können.
+- Wichtige Ankündigungen auf jeder Seite anzeigen: über „Dateien“, den Einstellungen und allen
+  anderen Apps, nicht nur im Dashboard.
 - Unter **Administrationsrechte** einer Gruppe, die nicht zur Administration gehört, Zugriff auf die
   Verwaltungsseite geben.
 - Per `occ dashboard_announcements:create` aus Update-Skripten heraus automatisieren.]]></description>

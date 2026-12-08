@@ -19,6 +19,9 @@ other news where they will actually see it.
 - **Schedule them**: show a banner from a start date, hide it after an end date.
 - **Users close a banner once** and it stays closed for them. Announcements that must stay
   visible (an upcoming maintenance window) can be made non-dismissible.
+- **On every page when it matters**: switch on *Show on every page* and the banner also
+  appears above Files, the settings and every other app. The app moves down to make room,
+  so the banner covers nothing.
 - **Delegate it**: give a group (a communications team, say) the management page under
   *Administration settings > Administration privileges* without making them admins.
 - **Automate it** from update scripts with `occ dashboard_announcements:create`.
@@ -79,7 +82,8 @@ Administration privileges*, give it again: it is listed as Dashboard Announcemen
 occ dashboard_announcements:create "Nextcloud was updated" --level=success \
     --message="New features are live." --link="https://nextcloud.com/changelog/" --ends="+7 days"
 occ dashboard_announcements:create "Maintenance on Saturday" --level=warning \
-    --starts="2026-12-05 08:00 Europe/Zurich" --ends="2026-12-06 23:00 Europe/Zurich" --not-dismissible
+    --starts="2026-12-05 08:00 Europe/Zurich" --ends="2026-12-06 23:00 Europe/Zurich" --not-dismissible \
+    --everywhere    # on every page, not only on the Dashboard
 
 occ dashboard_announcements:list              # or --output=json
 occ dashboard_announcements:delete <id>
@@ -89,7 +93,8 @@ occ dashboard_announcements:delete <id>
 
 | Piece | Where |
 |---|---|
-| Banner on the Dashboard | `lib/Listener/DashboardBannerListener.php` listens to `BeforeTemplateRenderedEvent`, acts only on the Dashboard page, and passes the user's active announcements as initial state. When there is nothing to show, no script is loaded. `src/banner.js` inserts the banner between the greeting and the widgets. |
+| Banner on the Dashboard | `lib/Listener/DashboardBannerListener.php` listens to `BeforeTemplateRenderedEvent` and passes the user's active announcements as initial state. When there is nothing to show, no script is loaded. `src/banner.js` inserts the banner between the greeting and the widgets. |
+| Banner on every page | On every other page with the regular header the same listener passes only the announcements shown on every page. `src/banner.js` puts them between the header and the app's content box; `src/banner.css` redefines `--header-height` and `--body-height` inside that box, which moves it down and shortens it by the banner's height, whichever of `#content` and `#content-vue` it is. |
 | Data | `dashboard_announcements_ann` (announcements) and `dashboard_announcements_dis` (who dismissed what, unique per user and announcement), created by `lib/Migration/`. A deleted account's dismissals are removed (`UserDeletedListener`). |
 | Rules | `lib/Service/AnnouncementService.php`: validation (links must be `http(s)://` or a path on this server, so never `javascript:`), schedule, dismissal. |
 | API | `GET/POST /api/announcements`, `PUT/DELETE /api/announcements/{id}`: admins and delegated groups only. `GET /api/banner`, `POST /api/banner/{id}/dismiss`: every logged-in user. |

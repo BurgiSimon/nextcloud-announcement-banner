@@ -23,6 +23,11 @@ englische Fassung steht in [CHANGELOG.md](CHANGELOG.md).
   müssen sie erneut erhalten; sie heißt dort jetzt „Dashboard-Ankündigungen“.
 
 ### Hinzugefügt
+- Ankündigungen können auf jeder Seite erscheinen, nicht nur im Dashboard: in den
+  Einstellungen „Auf jeder Seite anzeigen“ einschalten oder
+  `occ dashboard_announcements:create --everywhere` verwenden. Das Banner steht dann
+  zwischen der Kopfzeile und der App, die dafür nach unten rückt. Bestehende
+  Ankündigungen bleiben nur im Dashboard.
 - Wird die App „Dashboard-Ankündigungen“ auf einem Server installiert, auf dem die App
   „Announcement Banner“ („Ankündigungsbanner“) noch installiert ist, werden alle
   Ankündigungen und die von jeder Person geschlossenen Banner übernommen. Danach sollte

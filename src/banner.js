@@ -2,13 +2,13 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * The Dashboard banner. Loaded by DashboardBannerListener only when the current user
- * has something to see; the announcements arrive as initial state, so nothing is
- * fetched on page load.
+ * The banner. Loaded by DashboardBannerListener only when the current user has
+ * something to see: on the Dashboard every active announcement, on any other page those
+ * shown on every page. The announcements arrive as initial state, so nothing is fetched
+ * on page load.
  *
- * Deliberately plain DOM code, no Vue: this runs on every Dashboard visit, next to the
- * Dashboard's own app, and should stay small. Everything user-provided is written with
- * textContent, never innerHTML.
+ * Deliberately plain DOM code, no Vue: this runs next to the page's own app and should
+ * stay small. Everything user-provided is written with textContent, never innerHTML.
  */
 
 import axios from '@nextcloud/axios'
@@ -21,6 +21,9 @@ import './banner.css'
 
 const APP_ID = 'dashboard_announcements'
 const WAIT_FOR_DASHBOARD_MS = 15000
+// On <body> while the banner sits above the content of a page other than the Dashboard.
+const PAGE_CLASS = 'dashboard-announcements-shown'
+const HEIGHT_PROPERTY = '--dashboard-announcements-height'
 
 /**
  * The Dashboard is a Vue app, so its markup appears after our script may already have
@@ -71,6 +74,40 @@ function place(dashboard, region) {
 	}
 }
 
+/**
+ * Any page other than the Dashboard: between the header and the app's content box,
+ * which is moved down to make room, so the banner covers nothing.
+ *
+ * Nextcloud places and sizes that box with --header-height and --body-height, whether
+ * it is #content, #content-vue, or the one nested in the other. banner.css redefines
+ * both inside the box while <body> has PAGE_CLASS, and this keeps HEIGHT_PROPERTY at
+ * the banner's height.
+ *
+ * @param {HTMLElement} region the banner
+ * @return {Function} gives the space back once the banner is gone
+ */
+function placeOnPage(region) {
+	const body = document.body
+	const content = document.getElementById('content') ?? document.getElementById('content-vue')
+	if (!content || content.parentElement !== body) {
+		// Not the usual page layout: rather no banner than one in the wrong place.
+		return () => {}
+	}
+	region.classList.add('dashboard-announcements--page')
+	body.insertBefore(region, content)
+
+	const update = () => body.style.setProperty(HEIGHT_PROPERTY, `${region.offsetHeight}px`)
+	update()
+	body.classList.add(PAGE_CLASS)
+	const observer = new ResizeObserver(update)
+	observer.observe(region)
+	return () => {
+		observer.disconnect()
+		body.classList.remove(PAGE_CLASS)
+		body.style.removeProperty(HEIGHT_PROPERTY)
+	}
+}
+
 async function dismiss(id) {
 	try {
 		await axios.post(generateUrl(`/apps/${APP_ID}/api/banner/{id}/dismiss`, { id }))
@@ -96,14 +133,20 @@ async function main() {
 		return
 	}
 
+	let giveSpaceBack = () => {}
 	const region = renderBanner(banners, {
 		regionLabel: t(APP_ID, 'Announcements'),
 		learnMore: t(APP_ID, 'Learn more'),
 		dismissLabel: (title) => t(APP_ID, 'Dismiss announcement "{title}"', { title }, undefined, { escape: false }),
 		levelLabels: levelLabels(),
 		onDismiss: dismiss,
+		onEmpty: () => giveSpaceBack(),
 	})
 
+	if (loadState(APP_ID, 'placement', 'dashboard') === 'page') {
+		giveSpaceBack = placeOnPage(region)
+		return
+	}
 	const dashboard = await waitForDashboard()
 	if (dashboard) {
 		place(dashboard, region)

@@ -22,6 +22,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * itself, e.g.:
  *
  *   occ dashboard_announcements:create "Nextcloud was updated" --level=success --ends="+7 days"
+ *   occ dashboard_announcements:create "Maintenance tonight" --level=warning --everywhere --not-dismissible
  *
  * Written against the Symfony Console API that both Nextcloud 34 (6.4) and 35 (7.4) ship.
  */
@@ -41,7 +42,8 @@ class Create extends Command {
 			->addOption('link', null, InputOption::VALUE_REQUIRED, 'A "Learn more" link: https://... or a path on this server', '')
 			->addOption('starts', null, InputOption::VALUE_REQUIRED, 'Show from this moment, e.g. "2026-12-01 22:00 Europe/Berlin" or "tomorrow" (UTC unless a zone is given)')
 			->addOption('ends', null, InputOption::VALUE_REQUIRED, 'Hide from this moment, e.g. "+7 days"')
-			->addOption('not-dismissible', null, InputOption::VALUE_NONE, 'Users cannot close this banner');
+			->addOption('not-dismissible', null, InputOption::VALUE_NONE, 'Users cannot close this banner')
+			->addOption('everywhere', null, InputOption::VALUE_NONE, 'Show the banner on every page, not only on the Dashboard');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -54,6 +56,7 @@ class Create extends Command {
 				self::parseTime($input->getOption('starts')),
 				self::parseTime($input->getOption('ends')),
 				!$input->getOption('not-dismissible'),
+				(bool)$input->getOption('everywhere'),
 			);
 		} catch (ValidationException $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');

@@ -22,6 +22,10 @@ the Nextcloud app store reads them (`## 1.1.0 – 2026-12-01`). A German version
   given it again, now listed as Dashboard Announcements.
 
 ### Added
+- Announcements can be shown on every page, not only on the Dashboard: switch on "Show
+  on every page" in the settings, or use `occ dashboard_announcements:create --everywhere`.
+  The banner then sits between the header and the app, which moves down to make room.
+  Existing announcements stay on the Dashboard only.
 - Installing Dashboard Announcements on a server that still has Announcement Banner
   imports all its announcements and every user's dismissed banners. Remove the old app
   afterwards: while both are enabled, the Dashboard shows each banner twice.

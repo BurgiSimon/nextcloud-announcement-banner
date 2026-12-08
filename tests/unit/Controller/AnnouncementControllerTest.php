@@ -51,10 +51,10 @@ class AnnouncementControllerTest extends TestCase {
 		$created->setTitle('Hi');
 		$this->service->expects($this->once())
 			->method('create')
-			->with('Hi', '', 'info', '', null, 123, true, 'admin')
+			->with('Hi', '', 'info', '', null, 123, true, true, 'admin')
 			->willReturn($created);
 
-		$response = $this->controller->create('Hi', null, 'info', null, null, 123, true);
+		$response = $this->controller->create('Hi', null, 'info', null, null, 123, true, true);
 
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
 		$this->assertSame($created, $response->getData());
@@ -67,6 +67,18 @@ class AnnouncementControllerTest extends TestCase {
 
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		$this->assertSame(['error' => 'A title is required'], $response->getData());
+	}
+
+	public function testUpdatePassesShowEverywhere(): void {
+		$updated = new Announcement();
+		$this->service->expects($this->once())
+			->method('update')
+			->with(5, 'Hi', '', 'warning', '', null, null, false, true)
+			->willReturn($updated);
+
+		$response = $this->controller->update(5, 'Hi', null, 'warning', null, null, null, false, true);
+
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
 	}
 
 	public function testUpdateOfAMissingAnnouncementIs404(): void {

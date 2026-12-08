@@ -41,11 +41,12 @@ class ListAnnouncements extends Command {
 
 		$format = static fn (mixed $t): string => is_int($t) ? gmdate('Y-m-d H:i', $t) . ' UTC' : '-';
 		$table = new Table($output);
-		$table->setHeaders(['ID', 'Status', 'Type', 'Title', 'Starts', 'Ends', 'Dismissible', 'Dismissed by']);
+		$table->setHeaders(['ID', 'Status', 'Type', 'Title', 'Starts', 'Ends', 'Shown on', 'Dismissible', 'Dismissed by']);
 		foreach ($list as $a) {
 			$table->addRow([
 				$a['id'], $a['status'], $a['level'], $a['title'],
 				$format($a['startsAt']), $format($a['endsAt']),
+				$a['showEverywhere'] ? 'every page' : 'Dashboard',
 				$a['dismissible'] ? 'yes' : 'no', $a['dismissals'],
 			]);
 		}
