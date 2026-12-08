@@ -18,6 +18,9 @@
         "@nextcloud/browserslist-config": "^3.1.2",
         "@nextcloud/vite-config": "^2.5.4",
         "@playwright/test": "^1.65.1",
+        "mdast-util-from-markdown": "^2.0.3",
+        "mdast-util-gfm": "^3.1.0",
+        "micromark-extension-gfm": "^3.0.0",
         "typescript": "^5.9.3",
         "vite": "^7.3.7"
     },

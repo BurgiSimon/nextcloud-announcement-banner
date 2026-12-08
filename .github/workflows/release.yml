@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Pushing a version tag (git tag v2.0.0 && git push origin v2.0.0) publishes it:
-# - check:   the tag names the version in appinfo/info.xml, package.json and
+# - check:   the tag (vX.Y.Z) names the version in appinfo/info.xml, package.json and
 #            package-lock.json, the tagged commit is on main, and both changelogs have
 #            a dated section for the version (CHANGELOG.md's are the release notes)
 # - ci:      the whole of ci.yml on the tagged commit: build, unit tests, Psalm, and
@@ -12,14 +12,18 @@
 # - publish: if the tag still points at the commit that was built, the tarball is
 #            attached to the tag's GitHub release. The release is created with the
 #            changelog section as its notes, or, if one already exists for the tag (a
-#            draft, say), the tarball is only attached to it.
+#            draft, say), the tarball is only attached to it and a draft stays a draft.
+#            More than one release for the tag (drafts included) stops the job.
+#
+# Pre-releases (v2.1.0-beta.1) are not handled: the app store reads their changelog from
+# an "## [Unreleased]" section, which does not fit the dated sections required here.
 #
 # Nothing is published unless every job before it passed, and a tarball that is already
 # attached to the release is never replaced (builds are not byte-for-byte reproducible,
-# and the attached one may be the one signed for the app store). So re-running a failed
-# run is safe. Only the publish job can write to the repository; it runs no checkout and
-# no npm. Publishing to the Nextcloud app store (which needs the signing key) stays
-# manual, see "Release" in README.md.
+# and the attached one may be the one signed for the app store), and the workflow never
+# publishes a draft. So re-running a failed run is safe. Only the publish job can write
+# to the repository; it runs no checkout and no npm. Publishing to the Nextcloud app
+# store (which needs the signing key) stays manual, see "Release" in README.md.
 #
 # Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
 name: Release
@@ -46,7 +50,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,8 +65,8 @@ jobs:
           VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -n 1)
           PACKAGE=$(jq -r .version package.json)
           LOCK=$(jq -r '.version + " " + .packages[""].version' package-lock.json)
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::$TAG is not a version tag like v2.0.0 or v2.1.0-beta.1"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release tag like v2.0.0. Pre-releases are not published by this workflow."
             exit 1
           fi
           if [ "$TAG" != "v$VERSION" ]; then
@@ -75,12 +78,10 @@ jobs:
             exit 1
           fi
           if [ "$LOCK" != "$VERSION $VERSION" ]; then
-            echo "::error file=package-lock.json::package-lock.json is not at version $VERSION; \`npm version $VERSION --no-git-tag-version\` updates it together with package.json."
+            echo "::error file=package-lock.json::package-lock.json is not at version $VERSION; \`npm version $VERSION --no-git-tag-version --allow-same-version\` updates it."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # 2.1.0-beta.1 and the like become a pre-release, never the latest release.
-          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
 
       - name: The tagged commit is on main
         env:
@@ -88,7 +89,7 @@ jobs:
           MAIN: ${{ github.event.repository.default_branch }}
         run: |
           if ! git merge-base --is-ancestor HEAD "origin/$MAIN"; then
-            echo "::error::$TAG points at $(git rev-parse --short HEAD), which is not on $MAIN. If it is on your local $MAIN, push $MAIN and re-run this workflow. Otherwise delete the tag (git push --delete origin $TAG) and tag a commit on $MAIN."
+            echo "::error::$TAG points at $(git rev-parse --short HEAD), which is not on $MAIN. If it is on your local $MAIN, push $MAIN and re-run this workflow. Otherwise delete the tag (git push --delete origin $TAG; git tag -d $TAG) and tag a commit on $MAIN."
             exit 1
           fi
 
@@ -172,21 +173,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/release"
           cp "$ARTIFACT" "$RUNNER_TEMP/release/"
-          # The version's section, without its heading, up to the next version. Lines
-          # wrapped in the file are joined: GitHub shows every line break in release
-          # notes, so a wrapped list item would break off mid-sentence.
-          awk -v version="$VERSION" '
-            function flush() { if (text != "") print text; text = "" }
-            /^## / { if (found) exit; if ($2 == version) { found = 1; next } }
-            !found { next }
-            /^[[:space:]]*$/ { flush(); print ""; next }
-            /^(#|[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]])/ { flush(); text = $0; next }
-            text != "" { sub(/^[[:space:]]+/, ""); text = text " " $0; next }
-            { text = $0 }
-            END { flush() }
-          ' CHANGELOG.md | cat -s | sed '/[^[:space:]]/,$!d' > "$RUNNER_TEMP/release/notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release/notes.md"; then
-            echo "::error file=CHANGELOG.md::The $VERSION section of CHANGELOG.md is empty."
+          # The version's section, with the lines wrapped in the file joined again.
+          if ! node tools/release-notes.mjs "$VERSION" CHANGELOG.md > "$RUNNER_TEMP/release/notes.md"; then
+            echo "::error file=CHANGELOG.md::No release notes for $VERSION in CHANGELOG.md, see the message above."
             exit 1
           fi
           cat "$RUNNER_TEMP/release/notes.md"
@@ -216,6 +205,7 @@ jobs:
       TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.check.outputs.version }}
       NAME: dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+      TITLE: Dashboard Announcements ${{ needs.check.outputs.version }}
     steps:
       # No checkout and no npm here: the only job with write access runs nothing from
       # the repository or its dependencies.
@@ -239,24 +229,37 @@ jobs:
           sha256sum "$RUNNER_TEMP/release/$NAME"
 
       - name: Create the GitHub release, or attach the tarball to the existing one
-        env:
-          PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           cd "$RUNNER_TEMP/release"
-          if ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name'); then
-            # Made by hand, or by an earlier run: keep its text, draft and pre-release
-            # state, and never replace a tarball that is already attached.
-            if grep -xF "$NAME" <<< "$ASSETS" > /dev/null; then
-              echo "::warning::The $TAG release already has $NAME attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
-            else
-              gh release upload "$TAG" "$NAME"
-            fi
+          # Every release for the tag, drafts included (this token can see them). Not
+          # `gh release view`: it reports a failed lookup as "not found", and a second
+          # release would then be created next to an existing draft.
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | {draft, assets: [.assets[] | {name, state}]}' \
+            > existing.json
+          COUNT=$(jq -s length existing.json)
+          if [ "$COUNT" -gt 1 ]; then
+            echo "::error::There are $COUNT releases for $TAG (drafts included). Delete all but one, then re-run this job."
+            exit 1
+          elif [ "$COUNT" -eq 0 ]; then
+            gh release create "$TAG" "$NAME" --verify-tag --title "$TITLE" --notes-file notes.md
           else
-            gh release create "$TAG" "$NAME" \
-              --verify-tag \
-              --title "Dashboard Announcements $VERSION" \
-              --notes-file notes.md \
-              --prerelease="$PRERELEASE"
+            # Made by hand, or left by a run that was stopped halfway (gh release create
+            # makes a draft first): keep its text and draft state, and never replace a
+            # tarball that is attached completely.
+            STATE=$(jq -r --arg name "$NAME" '[.assets[] | select(.name == $name) | .state][0] // "none"' existing.json)
+            if [ "$STATE" = uploaded ]; then
+              echo "::warning::The $TAG release already has $NAME attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
+            elif [ "$STATE" = none ]; then
+              gh release upload "$TAG" "$NAME"
+            else
+              # An upload that never finished, so nobody can have downloaded it.
+              gh release upload "$TAG" "$NAME" --clobber
+            fi
+            if jq -e .draft existing.json > /dev/null; then
+              echo "::warning::The $TAG release is a draft, so it was not published. Check it and publish it on GitHub."
+            fi
           fi
-          gh release view "$TAG" --json url,isDraft,isPrerelease,assets \
-            --jq '"\(.url)\ndraft: \(.isDraft), pre-release: \(.isPrerelease)\n" + ([.assets[] | "\(.name)  \(.size) bytes"] | join("\n"))'
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.html_url)\ndraft: \(.draft)\n" + ([.assets[] | "\(.name)  \(.size) bytes"] | join("\n"))' \
+            || true
