@@ -157,7 +157,8 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
 ## Release
 
 1. Set the new version in `appinfo/info.xml` (`<version>`), and in `package.json` and
-   `package-lock.json` with `npm version 2.0.0 --no-git-tag-version`. Give the version's
+   `package-lock.json` with
+   `npm version 2.0.0 --no-git-tag-version --allow-same-version`. Give the version's
    heading in both `CHANGELOG.md` and `CHANGELOG.de.md` its date
    (`## 2.0.0 – 2026-12-10`). The version bump is what makes existing installations run
    new migrations on upgrade, so bump it for every release.
@@ -175,21 +176,37 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
    section for it. Then it runs the whole CI on the tagged commit, builds the tarball
    with `make appstore`, checks what is in it, and creates the GitHub release: titled
    "Dashboard Announcements 2.0.0", with the version's `CHANGELOG.md` section as its
-   notes and `dashboard_announcements-2.0.0.tar.gz` attached. A tag like
-   `v2.1.0-beta.1` becomes a pre-release.
+   notes (wrapped lines joined, by
+   [`tools/release-notes.mjs`](tools/release-notes.mjs)) and
+   `dashboard_announcements-2.0.0.tar.gz` attached.
 
-If a run fails, nothing is published: fix the cause and re-run it from the Actions tab,
-or, if the tagged commit itself was wrong, delete the tag
-(`git push --delete origin v2.0.0`), fix, and tag again. The run also stops before
-publishing if the tag was moved or deleted while it ran; the run for the tag as it is
-now publishes it.
+Only release tags like `v2.0.0` are published. Pre-releases (`v2.1.0-beta.1`) are not:
+the app store takes their changelog from an `## [Unreleased]` section, which the dated
+sections required here don't provide.
+
+If a run fails, nothing is published: fix the cause and re-run it from the Actions tab.
+If the tagged commit itself was wrong, delete the tag on GitHub and locally, fix, and
+tag again:
+
+```bash
+git push --delete origin v2.0.0
+git tag -d v2.0.0
+```
+
+The run also stops before publishing if the tag was moved or deleted while it ran; the
+run for the tag as it is now publishes it.
 
 If a release for the tag already exists (a draft you wrote, say), the workflow only
 attaches the tarball to it and leaves the rest as it is: a draft stays a draft until you
-publish it, and the pre-release setting is yours. A tarball already attached to the
-release is never replaced, because every build differs byte for byte and the attached
-one may be the one signed for the app store. To have a re-run attach a new build,
-delete the tarball from the release first.
+publish it. A tarball already attached to the release is never replaced, because every
+build differs byte for byte and the attached one may be the one signed for the app
+store. To have a re-run attach a new build, delete the tarball from the release first.
+Two exceptions:
+- if there is more than one release for the tag (drafts included), the run stops
+  without publishing: delete the extra ones and re-run it;
+- a draft left behind by a run of this workflow that was stopped halfway (the release
+  is created as a draft until the tarball is uploaded) gets the re-run's tarball and is
+  published.
 
 Publishing to the Nextcloud app store is not automated, because it needs the app's
 signing key. Sign the tarball attached to the GitHub release, not one built locally
