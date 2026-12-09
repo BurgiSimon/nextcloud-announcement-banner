@@ -11,7 +11,7 @@ Alle wichtigen Änderungen an der App „Dashboard-Ankündigungen“. Das Format
 geschrieben, wie der Nextcloud App Store sie einliest (`## 1.1.0 – 2026-12-01`). Die
 englische Fassung steht in [CHANGELOG.md](CHANGELOG.md).
 
-## 2.1.0 – Unreleased
+## 2.1.0 – 2026-12-09
 
 ### Hinzugefügt
 - Die AIO-Edition: Jede Version gibt es zusätzlich als
