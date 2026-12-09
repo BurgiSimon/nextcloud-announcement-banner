@@ -3,12 +3,14 @@
 #
 # Every pull request (Dependabot's included), every push to main, and every version tag
 # before it is released (release.yml calls this workflow):
-# - frontend:  npm ci, production build, translations complete, info.xml valid
+# - frontend:  npm ci, production build, translations complete, info.xml valid, also as
+#              the AIO edition's
 # - php:       unit tests without a server, Psalm, code style
 # - nextcloud: the app installed into real Nextcloud releases: 34 on MariaDB (PHP 8.2),
 #              35 on PostgreSQL (PHP 8.4) and 35 on SQLite (PHP 8.3). First the import
 #              from the app's former name (Announcement Banner 1.1.0), then PHPUnit
-#              including the database tests, then the Playwright browser suite
+#              including the database tests, then the Playwright browser suite, and
+#              last the settings tests again with the app turned into the AIO edition
 #
 # Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) updates them.
 name: CI
@@ -55,6 +57,19 @@ jobs:
         run: |
           command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
           make check-manifest
+
+      # What `make appstore EDITION=AIO` does to the info.xml it packages.
+      - name: The AIO edition's info.xml only adds "AIO" to the names, and is valid
+        run: |
+          cp appinfo/info.xml "$RUNNER_TEMP/info.xml"
+          node tools/edition.mjs "$RUNNER_TEMP/info.xml" AIO
+          xmllint --noout --schema build/info.xsd "$RUNNER_TEMP/info.xml"
+          if grep -E '<name( lang="[^"]*")?>' "$RUNNER_TEMP/info.xml" | grep -v ' AIO</name>'; then
+            echo "::error file=tools/edition.mjs::The AIO edition's info.xml has names without \" AIO\", see above."
+            exit 1
+          fi
+          diff <(sed 's/ AIO//g' "$RUNNER_TEMP/info.xml") appinfo/info.xml \
+            || { echo "::error file=tools/edition.mjs::The AIO edition's info.xml differs in more than \" AIO\", see above."; exit 1; }
 
   php:
     name: PHP unit tests, Psalm, code style
@@ -268,6 +283,17 @@ jobs:
 
       - name: Playwright browser tests
         run: npx playwright test
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ env.NEXTCLOUD_URL }}
+
+      # The AIO edition (make appstore EDITION=AIO) is this app with " AIO" appended to
+      # its name in appinfo/info.xml. Turn the installed checkout into it: the section in
+      # Administration settings and the page's heading must follow, in English and German.
+      # The tests read the expected names from the checkout's info.xml.
+      - name: The AIO edition shows its name in the settings
+        run: |
+          node tools/edition.mjs appinfo/info.xml AIO
+          npx playwright test -g 'the admin settings section renders its form|the app speaks German'
         env:
           PLAYWRIGHT_BASE_URL: ${{ env.NEXTCLOUD_URL }}
 

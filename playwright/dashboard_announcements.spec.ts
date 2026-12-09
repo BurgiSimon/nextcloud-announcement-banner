@@ -12,6 +12,7 @@
  * again when the test ends, so the suite can run against a shared instance.
  */
 
+import { readFileSync } from 'node:fs'
 import { type Browser, type Page, expect, test as base } from '@playwright/test'
 
 // OC is a global Nextcloud injects into every page; it has no TypeScript declaration.
@@ -28,6 +29,19 @@ const USER_PASSWORD = process.env.NEXTCLOUD_PASSWORD ?? 'Banner-Test-User-2026!'
 
 const API = '/apps/dashboard_announcements/api/announcements'
 const PREFIX = 'PW '
+
+// The app's name as this checkout's appinfo/info.xml has it, in English and German: the
+// settings must show it, whichever edition this is (the AIO edition appends " AIO",
+// tools/edition.mjs). So test against an instance running this checkout's edition.
+const INFO_XML = readFileSync(new URL('../appinfo/info.xml', import.meta.url), 'utf8')
+function appName(lang?: string): string {
+	const tag = lang === undefined ? '<name>' : `<name lang="${lang}">`
+	const start = INFO_XML.indexOf(tag)
+	if (start === -1) {
+		throw new Error(`appinfo/info.xml has no ${tag}`)
+	}
+	return INFO_XML.slice(start + tag.length, INFO_XML.indexOf('</name>', start))
+}
 
 type Announcement = {
 	title: string
@@ -127,7 +141,9 @@ test('the admin settings section renders its form', async ({ adminPage: page }) 
 	await page.goto('settings/admin/dashboard_announcements')
 
 	// level 2: the server also renders a visually hidden h1 with the same page name.
-	await expect(page.getByRole('heading', { level: 2, name: 'Dashboard Announcements' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 2, name: appName(), exact: true })).toBeVisible()
+	// The section in the settings navigation, rendered by PHP.
+	await expect(page.locator('a[href*="settings/admin/dashboard_announcements"]').first()).toContainText(appName())
 	const form = page.getByRole('form', { name: 'New announcement' })
 	await expect(form.getByLabel('Title', { exact: true })).toBeVisible()
 	await expect(form.getByLabel('Message (optional)')).toBeVisible()
@@ -409,8 +425,10 @@ test('the app speaks German: informal for users (de), formal for admins (de_DE)'
 		// The admin page in the formal variant.
 		await setLanguage(adminPage, ADMIN, 'de_DE')
 		await adminPage.goto('settings/admin/dashboard_announcements')
-		// Rendered by PHP (IL10N + l10n/de_DE.json): the section in the settings navigation.
-		await expect(adminPage.locator('a[href*="settings/admin/dashboard_announcements"]').first()).toContainText('Dashboard-Ankündigungen')
+		// The app's German name from appinfo/info.xml (de_DE falls back to de): the section
+		// in the settings navigation, rendered by PHP, and the page's heading.
+		await expect(adminPage.locator('a[href*="settings/admin/dashboard_announcements"]').first()).toContainText(appName('de'))
+		await expect(adminPage.getByRole('heading', { level: 2, name: appName('de'), exact: true })).toBeVisible()
 		// Rendered by Vue (l10n/de_DE.js), addressing the admin with "Sie".
 		await expect(adminPage.getByText('es sei denn, Sie legen fest')).toBeVisible()
 		const form = adminPage.getByRole('form', { name: 'Neue Ankündigung' })

@@ -27,6 +27,7 @@ use OCP\Util;
 class AdminSettings implements IDelegatedSettings {
 	public function __construct(
 		private AnnouncementService $service,
+		private AdminSection $section,
 		private IInitialState $initialState,
 	) {
 	}
@@ -34,6 +35,8 @@ class AdminSettings implements IDelegatedSettings {
 	public function getForm(): TemplateResponse {
 		// The list travels as initial state; the Vue form (js/<appid>-admin.mjs) reads it
 		// with loadState() and talks to AnnouncementController from then on.
+		// The page's heading: the section's name, which is the app's name in info.xml.
+		$this->initialState->provideInitialState('name', $this->section->getName());
 		$this->initialState->provideInitialState('announcements', $this->service->listForAdmin());
 		$this->initialState->provideInitialState('levels', AnnouncementService::LEVELS);
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
