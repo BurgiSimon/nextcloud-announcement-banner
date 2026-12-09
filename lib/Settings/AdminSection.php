@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\DashboardAnnouncements\Settings;
 
 use OCA\DashboardAnnouncements\AppInfo\Application;
+use OCP\App\IAppManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\Settings\IIconSection;
@@ -20,6 +21,7 @@ use OCP\Settings\IIconSection;
  */
 class AdminSection implements IIconSection {
 	public function __construct(
+		private IAppManager $appManager,
 		private IL10N $l,
 		private IURLGenerator $urlGenerator,
 	) {
@@ -29,8 +31,15 @@ class AdminSection implements IIconSection {
 		return Application::APP_ID;
 	}
 
+	/**
+	 * The app's name from appinfo/info.xml in the user's language, the same the Apps list
+	 * shows. An edition such as AIO (tools/edition.mjs) only changes the name there, and
+	 * this section, its page's heading and its entry under Administration privileges
+	 * follow.
+	 */
 	public function getName(): string {
-		return $this->l->t('Dashboard Announcements');
+		$info = $this->appManager->getAppInfo(Application::APP_ID, false, $this->l->getLanguageCode());
+		return $info['name'] ?? Application::APP_ID;
 	}
 
 	public function getPriority(): int {

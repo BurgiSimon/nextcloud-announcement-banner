@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcSettingsSection :name="t(APP_ID, 'Dashboard Announcements')"
+	<NcSettingsSection :name="name"
 		:description="t(APP_ID, 'Announcements appear as a banner at the top of every user\'s Dashboard. Users can close a banner, and it stays closed for them, unless you make it non-dismissible.')">
 		<form ref="formElement"
 			class="announcement-form"
@@ -203,6 +203,9 @@ const APP_ID = 'dashboard_announcements'
 const api = (path = '') => generateUrl(`/apps/${APP_ID}/api/announcements${path}`)
 
 const levels = levelLabels()
+// Provided by AdminSettings::getForm(): the app's name in the admin's language, from
+// appinfo/info.xml, so an edition's name (tools/edition.mjs) shows here too.
+const name = loadState(APP_ID, 'name')
 // Provided by AdminSettings::getForm(): the same shape GET /api/announcements returns.
 const announcements = ref(loadState(APP_ID, 'announcements', []))
 

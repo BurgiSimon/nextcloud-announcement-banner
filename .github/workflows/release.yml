@@ -7,12 +7,15 @@
 #            a dated section for the version (CHANGELOG.md's are the release notes)
 # - ci:      the whole of ci.yml on the tagged commit: build, unit tests, Psalm, and
 #            Nextcloud 34 and 35 with the database and browser tests
-# - build:   `make appstore` builds dashboard_announcements-<version>.tar.gz, which is
-#            checked and kept as a workflow artifact together with the release notes
-# - publish: if the tag still points at the commit that was built, the tarball is
+# - build:   `make appstore` builds dashboard_announcements-<version>.tar.gz, and
+#            `make appstore EDITION=AIO` the AIO edition's,
+#            dashboard_announcements-aio-<version>.tar.gz (the same app with " AIO"
+#            appended to its name). Both are checked and kept as a workflow artifact
+#            together with the release notes
+# - publish: if the tag still points at the commit that was built, both tarballs are
 #            attached to the tag's GitHub release. The release is created with the
 #            changelog section as its notes, or, if one already exists for the tag (a
-#            draft, say), the tarball is only attached to it and a draft stays a draft.
+#            draft, say), the tarballs are only attached to it and a draft stays a draft.
 #            More than one release for the tag (drafts included) stops the job.
 #
 # Pre-releases (v2.1.0-beta.1) are not handled: the app store reads their changelog from
@@ -118,7 +121,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
-    name: Build and check the tarball
+    name: Build and check the tarballs
     needs: [check, ci]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -127,6 +130,7 @@ jobs:
     env:
       VERSION: ${{ needs.check.outputs.version }}
       ARTIFACT: build/artifacts/dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+      ARTIFACT_AIO: build/artifacts/dashboard_announcements-aio-${{ needs.check.outputs.version }}.tar.gz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,38 +145,61 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Build the tarball (make appstore)
+      - name: Build the tarballs (make appstore, and with EDITION=AIO)
         run: |
           command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
           command -v rsync || { sudo apt-get update -q && sudo apt-get install -y -q rsync; }
           make appstore
+          make appstore EDITION=AIO
 
-      - name: The tarball holds the app, and only the app
+      - name: Each tarball holds the app, and only the app
         run: |
-          tar -tzf "$ARTIFACT" > "$RUNNER_TEMP/contents.txt"
-          if grep -v '^dashboard_announcements/' "$RUNNER_TEMP/contents.txt"; then
-            echo "::error::Everything must be inside dashboard_announcements/ (the app id), see the paths above."
-            exit 1
-          fi
-          for file in appinfo/info.xml lib/AppInfo/Application.php templates/admin.php \
-            js/dashboard_announcements-banner.mjs js/dashboard_announcements-admin.mjs \
-            css/dashboard_announcements-banner.css css/dashboard_announcements-admin.css \
-            l10n/de.js l10n/de_DE.js CHANGELOG.md; do
-            grep -qxF "dashboard_announcements/$file" "$RUNNER_TEMP/contents.txt" \
-              || { echo "::error::$file is missing from the tarball"; exit 1; }
+          for tarball in "$ARTIFACT" "$ARTIFACT_AIO"; do
+            echo "$tarball:"
+            tar -tzf "$tarball" > "$RUNNER_TEMP/contents.txt"
+            if grep -v '^dashboard_announcements/' "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::Everything in $tarball must be inside dashboard_announcements/ (the app id), see the paths above."
+              exit 1
+            fi
+            for file in appinfo/info.xml lib/AppInfo/Application.php templates/admin.php \
+              js/dashboard_announcements-banner.mjs js/dashboard_announcements-admin.mjs \
+              css/dashboard_announcements-banner.css css/dashboard_announcements-admin.css \
+              l10n/de.js l10n/de_DE.js CHANGELOG.md; do
+              grep -qxF "dashboard_announcements/$file" "$RUNNER_TEMP/contents.txt" \
+                || { echo "::error::$file is missing from $tarball"; exit 1; }
+            done
+            if grep -E '^dashboard_announcements/(node_modules|vendor|src|tests|playwright|\.git|\.github)/' "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::Development files ended up in $tarball, see the paths above (.nextcloudignore)."
+              exit 1
+            fi
+            tar -xzOf "$tarball" dashboard_announcements/appinfo/info.xml | grep -F "<version>$VERSION</version>" > /dev/null \
+              || { echo "::error::The appinfo/info.xml in $tarball is not version $VERSION"; exit 1; }
+            echo "$(grep -c . "$RUNNER_TEMP/contents.txt") entries, $(du -h "$tarball" | cut -f1)"
           done
-          if grep -E '^dashboard_announcements/(node_modules|vendor|src|tests|playwright|\.git|\.github)/' "$RUNNER_TEMP/contents.txt"; then
-            echo "::error::Development files ended up in the tarball, see the paths above (.nextcloudignore)."
+
+      - name: The AIO edition differs in its name only
+        run: |
+          diff <(tar -tzf "$ARTIFACT" | sort) <(tar -tzf "$ARTIFACT_AIO" | sort) \
+            || { echo "::error::The two tarballs hold different files, see above."; exit 1; }
+          tar -xzOf "$ARTIFACT" dashboard_announcements/appinfo/info.xml > "$RUNNER_TEMP/info.xml"
+          tar -xzOf "$ARTIFACT_AIO" dashboard_announcements/appinfo/info.xml > "$RUNNER_TEMP/info-aio.xml"
+          NAME='<name( lang="[^"]*")?>'
+          if grep -E "$NAME" "$RUNNER_TEMP/info-aio.xml" | grep -v ' AIO</name>'; then
+            echo "::error::The AIO edition's info.xml has names without \" AIO\", see above."
             exit 1
           fi
-          tar -xzOf "$ARTIFACT" dashboard_announcements/appinfo/info.xml | grep -F "<version>$VERSION</version>" > /dev/null \
-            || { echo "::error::The tarball's appinfo/info.xml is not version $VERSION"; exit 1; }
-          echo "$(grep -c . "$RUNNER_TEMP/contents.txt") entries, $(du -h "$ARTIFACT" | cut -f1)"
+          if grep -E "$NAME" "$RUNNER_TEMP/info.xml" | grep ' AIO</name>'; then
+            echo "::error::The regular edition's info.xml has an AIO name, see above."
+            exit 1
+          fi
+          diff <(sed 's/ AIO//g' "$RUNNER_TEMP/info-aio.xml") "$RUNNER_TEMP/info.xml" \
+            || { echo "::error::The two editions' info.xml differ in more than \" AIO\", see above."; exit 1; }
+          grep -E "$NAME" "$RUNNER_TEMP/info-aio.xml"
 
       - name: Release notes from CHANGELOG.md
         run: |
           mkdir -p "$RUNNER_TEMP/release"
-          cp "$ARTIFACT" "$RUNNER_TEMP/release/"
+          cp "$ARTIFACT" "$ARTIFACT_AIO" "$RUNNER_TEMP/release/"
           # The version's section, with the lines wrapped in the file joined again.
           if ! node tools/release-notes.mjs "$VERSION" CHANGELOG.md > "$RUNNER_TEMP/release/notes.md"; then
             echo "::error file=CHANGELOG.md::No release notes for $VERSION in CHANGELOG.md, see the message above."
@@ -180,7 +207,7 @@ jobs:
           fi
           cat "$RUNNER_TEMP/release/notes.md"
 
-      - name: Keep the tarball and the notes for the publish job
+      - name: Keep the tarballs and the notes for the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -190,12 +217,12 @@ jobs:
           overwrite: true
 
   publish:
-    name: Attach the tarball to the GitHub release
+    name: Attach the tarballs to the GitHub release
     needs: [check, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      # Create the GitHub release and upload the tarball to it.
+      # Create the GitHub release and upload the tarballs to it.
       contents: write
       # Download the build job's artifact.
       actions: read
@@ -205,6 +232,7 @@ jobs:
       TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.check.outputs.version }}
       NAME: dashboard_announcements-${{ needs.check.outputs.version }}.tar.gz
+      NAME_AIO: dashboard_announcements-aio-${{ needs.check.outputs.version }}.tar.gz
       TITLE: Dashboard Announcements ${{ needs.check.outputs.version }}
     steps:
       # No checkout and no npm here: the only job with write access runs nothing from
@@ -219,16 +247,17 @@ jobs:
             exit 1
           fi
 
-      - name: Download the tarball and the notes
+      - name: Download the tarballs and the notes
         env:
           RUN_ID: ${{ github.run_id }}
         run: |
           gh run download "$RUN_ID" --name release --dir "$RUNNER_TEMP/release"
           ls -l "$RUNNER_TEMP/release"
           test -s "$RUNNER_TEMP/release/$NAME"
-          sha256sum "$RUNNER_TEMP/release/$NAME"
+          test -s "$RUNNER_TEMP/release/$NAME_AIO"
+          sha256sum "$RUNNER_TEMP/release/$NAME" "$RUNNER_TEMP/release/$NAME_AIO"
 
-      - name: Create the GitHub release, or attach the tarball to the existing one
+      - name: Create the GitHub release, or attach the tarballs to the existing one
         run: |
           cd "$RUNNER_TEMP/release"
           # Every release for the tag, drafts included (this token can see them). Not
@@ -242,20 +271,22 @@ jobs:
             echo "::error::There are $COUNT releases for $TAG (drafts included). Delete all but one, then re-run this job."
             exit 1
           elif [ "$COUNT" -eq 0 ]; then
-            gh release create "$TAG" "$NAME" --verify-tag --title "$TITLE" --notes-file notes.md
+            gh release create "$TAG" "$NAME" "$NAME_AIO" --verify-tag --title "$TITLE" --notes-file notes.md
           else
             # Made by hand, or left by a run that was stopped halfway (gh release create
             # makes a draft first): keep its text and draft state, and never replace a
             # tarball that is attached completely.
-            STATE=$(jq -r --arg name "$NAME" '[.assets[] | select(.name == $name) | .state][0] // "none"' existing.json)
-            if [ "$STATE" = uploaded ]; then
-              echo "::warning::The $TAG release already has $NAME attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
-            elif [ "$STATE" = none ]; then
-              gh release upload "$TAG" "$NAME"
-            else
-              # An upload that never finished, so nobody can have downloaded it.
-              gh release upload "$TAG" "$NAME" --clobber
-            fi
+            for file in "$NAME" "$NAME_AIO"; do
+              STATE=$(jq -r --arg name "$file" '[.assets[] | select(.name == $name) | .state][0] // "none"' existing.json)
+              if [ "$STATE" = uploaded ]; then
+                echo "::warning::The $TAG release already has $file attached; it was kept as it is. To attach this run's build instead, delete it from the release and re-run this job."
+              elif [ "$STATE" = none ]; then
+                gh release upload "$TAG" "$file"
+              else
+                # An upload that never finished, so nobody can have downloaded it.
+                gh release upload "$TAG" "$file" --clobber
+              fi
+            done
             if jq -e .draft existing.json > /dev/null; then
               echo "::warning::The $TAG release is a draft, so it was not published. Check it and publish it on GitHub."
             fi

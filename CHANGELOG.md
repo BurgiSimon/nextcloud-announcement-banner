@@ -11,6 +11,20 @@ All notable changes to Dashboard Announcements. The format follows
 the Nextcloud app store reads them (`## 1.1.0 – 2026-12-01`). A German version is in
 [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 2.1.0 – Unreleased
+
+### Added
+- The AIO edition: every release also comes as
+  `dashboard_announcements-aio-<version>.tar.gz`, the same app named "Dashboard
+  Announcements AIO" ("Dashboard-Ankündigungen AIO" in German) in the Apps list and in
+  Administration settings. It has the same app id and keeps the same announcements, so a
+  server runs either edition; `make appstore EDITION=AIO` builds it.
+
+### Changed
+- The section in Administration settings and the heading of its page now take the app's
+  name from `appinfo/info.xml`, in the admin's language, like the Apps list does. The
+  regular edition looks the same as before.
+
 ## 2.0.0 – 2026-12-08
 
 ### Changed

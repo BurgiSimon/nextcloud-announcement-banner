@@ -51,6 +51,40 @@ sudo -u www-data php ../../occ app:enable dashboard_announcements
 
 The directory must be named `dashboard_announcements`, the app id.
 
+## AIO edition
+
+Every release also comes as the AIO edition, `dashboard_announcements-aio-<version>.tar.gz`
+on the same GitHub release. It is the same app under another name: **Dashboard
+Announcements AIO** (German **Dashboard-Ankündigungen AIO**) in the Apps list, in the
+left-hand list of Administration settings, as the heading of the settings page and under
+Administration privileges, so you can tell at a glance that it is your own build.
+Everything else is identical: the app id `dashboard_announcements`, the announcements, the
+`occ` commands, the code.
+
+Install it the same way:
+
+```bash
+tar -xzf dashboard_announcements-aio-<version>.tar.gz -C /var/www/nextcloud/custom_apps
+sudo -u www-data php occ app:enable dashboard_announcements
+```
+
+Because the app id is the same, a server runs one edition or the other, never both. To
+switch, replace the `custom_apps/dashboard_announcements` directory with the other
+edition's; the announcements are in the database and stay. Update the AIO edition the
+same way, from the next release's AIO tarball: if the regular edition is in the Nextcloud
+app store, Nextcloud offers its updates for the AIO edition too (same app id), and taking
+one turns the server back into the regular edition.
+
+The only difference is in `appinfo/info.xml`: [`tools/edition.mjs`](tools/edition.mjs)
+appends " AIO" to the app's names there (and where the descriptions mention them) in the
+copy that goes into the tarball. The app reads its name from `info.xml`
+(`lib/Settings/AdminSection.php`), so the settings show the edition's name too. To build
+it yourself:
+
+```bash
+make appstore EDITION=AIO     # build/artifacts/dashboard_announcements-aio-<version>.tar.gz
+```
+
 ## Coming from Announcement Banner
 
 Before version 2.0.0 this app was called Announcement Banner (app id `announcement_banner`,
@@ -173,12 +207,14 @@ npm, Composer and the GitHub Actions used, which go through the same checks.
 3. [`.github/workflows/release.yml`](.github/workflows/release.yml) takes over. It checks
    that the tag, `info.xml`, `package.json` and `package-lock.json` name the same
    version, that the tagged commit is on `main`, and that both changelogs have a dated
-   section for it. Then it runs the whole CI on the tagged commit, builds the tarball
-   with `make appstore`, checks what is in it, and creates the GitHub release: titled
+   section for it. Then it runs the whole CI on the tagged commit, builds the tarballs
+   with `make appstore` and `make appstore EDITION=AIO`, checks what is in them (the AIO
+   edition must differ in its name only), and creates the GitHub release: titled
    "Dashboard Announcements 2.0.0", with the version's `CHANGELOG.md` section as its
    notes (wrapped lines joined, by
    [`tools/release-notes.mjs`](tools/release-notes.mjs)) and
-   `dashboard_announcements-2.0.0.tar.gz` attached.
+   `dashboard_announcements-2.0.0.tar.gz` and the [AIO edition](#aio-edition)'s
+   `dashboard_announcements-aio-2.0.0.tar.gz` attached.
 
 Only release tags like `v2.0.0` are published. Pre-releases (`v2.1.0-beta.1`) are not:
 the app store takes their changelog from an `## [Unreleased]` section, which the dated
@@ -197,7 +233,7 @@ The run also stops before publishing if the tag was moved or deleted while it ra
 run for the tag as it is now publishes it.
 
 If a release for the tag already exists (a draft you wrote, say), the workflow only
-attaches the tarball to it and leaves the rest as it is. It never publishes a draft,
+attaches the tarballs to it and leaves the rest as it is. It never publishes a draft,
 not even one left by a run that was stopped halfway (the release is created as a draft
 until its tarball is uploaded): the run ends with a warning, and you publish the draft
 on GitHub. A tarball already attached to the release is never replaced, because every
@@ -207,9 +243,10 @@ If there is more than one release for the tag (drafts included), the run stops w
 publishing: delete the extra ones and re-run it.
 
 Publishing to the Nextcloud app store is not automated, because it needs the app's
-signing key. Sign the tarball attached to the GitHub release, not one built locally
-(its bytes differ), and register that release in the app store with the tarball's
-download link and the signature:
+signing key. Sign the regular edition's tarball attached to the GitHub release, not one
+built locally (its bytes differ), and register that release in the app store with the
+tarball's download link and the signature. The AIO edition is not for the app store,
+which holds one edition per app id:
 
 ```bash
 curl -fLO https://github.com/BurgiSimon/nextcloud-announcement-banner/releases/download/v2.0.0/dashboard_announcements-2.0.0.tar.gz
@@ -221,6 +258,7 @@ To build the tarball yourself, for a test installation:
 ```bash
 make appstore     # schema-checks appinfo/info.xml, builds, writes build/artifacts/dashboard_announcements-<version>.tar.gz
 make package      # the same tarball without the schema check
+make appstore EDITION=AIO     # the AIO edition: build/artifacts/dashboard_announcements-aio-<version>.tar.gz
 ```
 
 ## License
