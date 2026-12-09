@@ -11,7 +11,7 @@ All notable changes to Dashboard Announcements. The format follows
 the Nextcloud app store reads them (`## 1.1.0 – 2026-12-01`). A German version is in
 [CHANGELOG.de.md](CHANGELOG.de.md).
 
-## 2.1.0 – Unreleased
+## 2.1.0 – 2026-12-09
 
 ### Added
 - The AIO edition: every release also comes as
